@@ -121,6 +121,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             .setPrimaryMotor(
                 Params.MOTOR_NAME, Params.MOTOR_TYPE, Params.MOTOR_INVERTED, Params.MOTOR_VOLTCOMP_ENABLED,
                 Params.MOTOR_BRAKE_MODE_ENABLED, Params.MOTOR_CANID, null, null)
+            .setPositionScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET)
             .setPositionPresets(Params.POS_PRESET_TOLERANCE, Params.posPresets);
 
         if (Params.HAS_LIMIT_SWITCHES)
@@ -137,7 +138,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         {
             FrcCANTalonSRX talonSrx = (FrcCANTalonSRX) motor;
             // Sync the quadrature counter to the Mag Encoder absolute position and select it as the feedback sensor.
-            // The zero offset is applied by setPositionSensorScaleAndOffset below, so don't apply it here too.
+            // The zero offset is applied by setPositionScaleAndOffset above, so don't apply it here too.
             talonSrx.setAbsoluteZeroOffset(Params.ABS_RANGE_LOW, Params.ABS_RANGE_HIGH, Params.ABS_CROSS_ZERO, 0);
             // TODO: Confirm the limit switches will be wired to the roboRIO DIO and not to the TalonSRX. If they are
             // wired to the TalonSRX, set HAS_LIMIT_SWITCHES to false and don't disable the onboard ones.
@@ -146,7 +147,6 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             talonSrx.disableMotorFwdLimitSwitch();
         }
         motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
-        motor.setPositionSensorScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET);
         motor.setPositionPidParameters(Params.posPidParams, null);
         // TODO: Enable soft limits after the encoder scale and offsets are determined. TalonSRX enforces them natively
         // in all control modes (even manual override), so wrong values will lock up the tilter.

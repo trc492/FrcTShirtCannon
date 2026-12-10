@@ -57,5 +57,39 @@
     "edu.wpi.first.math.**.proto.*",
     "edu.wpi.first.math.**.struct.*",
   ],
-  "java.dependency.enableDependencyCheckup": false
+  "java.dependency.enableDependencyCheckup": false,
+
+  // Titan Robotics Club Java style (FTC and FRC). Formatter rules live in .vscode/trc-java-formatter.xml.
+  "java.format.settings.url": ".vscode/trc-java-formatter.xml",
+  "java.format.settings.profile": "TRC",
+  "java.format.enabled": true,
+  "java.format.onType.enabled": false,
+
+  // Import groups: static imports first, then android, androidx, com, junit, net, org, java, javax,
+  // then everything else (ftclib, frclib, teamcode, trclib, ...). No wildcard imports.
+  "java.completion.importOrder": ["#", "android", "androidx", "com", "junit", "net", "org", "java", "javax", ""],
+  "java.sources.organizeImports.starThreshold": 99,
+  "java.sources.organizeImports.staticStarThreshold": 99,
+
+  // Format on save, but only the lines changed since the last git commit. Untouched code (aligned constant blocks,
+  // existing wrapping) is never reformatted. Never reorganize imports of whole files automatically.
+  "editor.formatOnSave": true,
+  "editor.formatOnSaveMode": "modifications",
+  "editor.formatOnPaste": false,
+  "editor.formatOnType": false,
+  "editor.codeActionsOnSave": {
+    "source.organizeImports": "never"
+  },
+
+  // Same basics as .editorconfig (the EditorConfig extension applies those too).
+  "files.eol": "\r\n",
+  "files.encoding": "utf8",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "[java]": {
+    "editor.tabSize": 4,
+    "editor.insertSpaces": true,
+    "editor.detectIndentation": false,
+    "editor.rulers": [120]
+  }
 }
