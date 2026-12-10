@@ -53,7 +53,9 @@ import frclib.sensor.FrcRobotBattery;
 import frclib.vision.FrcPhotonVision;
 import frclib.vision.FrcPhotonVision.DetectedObject;
 import teamcode.indicators.LEDIndicator;
+import teamcode.subsystems.Cannon;
 import teamcode.subsystems.DriveBase;
+import teamcode.subsystems.Tilter;
 import teamcode.vision.Vision;
 import trclib.pathdrive.TrcPose2D;
 import trclib.robotcore.TrcAutoTask;
@@ -112,7 +114,8 @@ public class Robot extends FrcRobot
     //
     // Other subsystems.
     //
-
+    public Tilter tilter;
+    public Cannon cannon;
     //
     // Auto Tasks.
     //
@@ -222,6 +225,15 @@ public class Robot extends FrcRobot
             if (RobotParams.Preferences.useSubsystems)
             {
                 // Create subsystems.
+                if (RobotParams.Preferences.useTilter)
+                {
+                    tilter = new Tilter();
+                }
+
+                if (RobotParams.Preferences.useCannon)
+                {
+                    cannon = new Cannon();
+                }
 
                 TrcSubsystem.publishToDashboardAll();
 

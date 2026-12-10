@@ -33,6 +33,7 @@ import frclib.drivebase.FrcRobotBase.LEDInfo;
 import frclib.drivebase.FrcSwerveBase;
 import frclib.drivebase.FrcSwerveBase.SteerEncoderMode;
 import frclib.driverio.FrcDashboard;
+import frclib.motor.FrcCANSparkMax.SparkMaxMotorParams;
 import frclib.motor.FrcCANTalonFX;
 import frclib.motor.FrcMotorActuator.MotorType;
 import frclib.sensor.FrcCANCoder;
@@ -224,41 +225,55 @@ public class DriveBase extends TrcSubsystem<DriveBase.Action>
     }   //class MecanumRobotInfo
 
     /**
-     * This class contains the Differential Robot Parameters.
+     * This class contains the Differential Robot Parameters (T-Shirt Cannon West Coast Drive).
      */
     public static class DifferentialRobotInfo extends FrcRobotBase.RobotInfo
     {
+        // Inches per drive motor revolution.
+        public static final double DRIVE_INCHES_PER_REV         = 2.2421;
+        public static final double WHEEL_BASE_WIDTH             = 23.25;
+        public static final double WHEEL_BASE_LENGTH            = 25.625;
+        public static final double ROBOT_MAX_VELOCITY           = 172.9;    // inches/sec
+        public static final double ROBOT_MAX_ACCELERATION       = 799.1;    // inches/sec^2
+        public static final double ROBOT_MAX_TURN_RATE          = 562.5;    // degrees/sec
+
         private static final TrcPidController.PidCoefficients yDrivePidCoeffs =
             new TrcPidController.PidCoefficients(0.011, 0.0, 0.0013, 0.0, 0.0);
         private static final TrcPidController.PidCoefficients turnPidCoeffs =
-            new TrcPidController.PidCoefficients(0.011, 0.0, 0.0013, 0.0, 0.0);
+            new TrcPidController.PidCoefficients(0.012, 0.0, 0.0, 0.0, 0.0);
+        // kF is the reciprocal of max tangential velocity, in sec/inch.
         private static final TrcPidController.PidCoefficients velPidCoeffs =
-            new TrcPidController.PidCoefficients(0.0, 0.0, 0.0, 0.0125, 0.0);
+            new TrcPidController.PidCoefficients(0.0, 0.0, 0.0, 1.0 / ROBOT_MAX_VELOCITY, 0.0);
 
         public static TrcDriveBase.BaseParams baseParams = new TrcDriveBase.BaseParams()
             .setPidTolerances(2.0, 2.0)
-            .setYPidParams(yDrivePidCoeffs, 1.0)
-            .setTurnPidParams(turnPidCoeffs, 0.5)
+            .setYPidParams(yDrivePidCoeffs, 0.6)
+            .setTurnPidParams(turnPidCoeffs, 1.0)
             .setVelocityPidParams(velPidCoeffs)
-            .setMotionProfileParams(157.48, 600.0, 600.0);
+            .setMotionProfileParams(ROBOT_MAX_VELOCITY, ROBOT_MAX_ACCELERATION, ROBOT_MAX_ACCELERATION);
 
         public DifferentialRobotInfo()
         {
             this.setBaseParams(baseParams)
                 .setRobotInfo(
-                    RobotType.DifferentialRobot.toString(), RobotParams.Robot.ROBOT_LENGTH, RobotParams.Robot.ROBOT_WIDTH,
-                    23.2, 23.2, 157.48, 180.0)
+                    RobotType.DifferentialRobot.toString(), RobotParams.Robot.ROBOT_WIDTH,
+                    RobotParams.Robot.ROBOT_LENGTH, WHEEL_BASE_WIDTH, WHEEL_BASE_LENGTH, ROBOT_MAX_VELOCITY,
+                    ROBOT_MAX_TURN_RATE)
                 .setNavXImuInfo("NavX", NavXComType.kMXP_SPI)
                 .setDriveMotorInfo(
-                    MotorType.CanTalonFx, null, null,
+                    MotorType.CanSparkMax, null, new SparkMaxMotorParams(true),
                     new String[] {"leftDriveMotor", "rightDriveMotor"},
                     new int[] {HwConfig.CANID_FLDRIVE_MOTOR, HwConfig.CANID_FRDRIVE_MOTOR},
-                    new boolean[] {false, true})
-                .setMotorOdometry(2.355935875)
+                    // Both inverted, carried over from the 2023 code. Verify direction on the robot.
+                    new boolean[] {true, true})
+                .setMotorOdometry(DRIVE_INCHES_PER_REV)
                 .setPidRampRates(0.5, 1.0)
+                .setDriveRampRate(0.2, null)
                 .setPidStallDetectionEnabled(true)
                 .setPidDriveParams(false)
-                .setPurePursuitDriveParams(10.0, true, false);
+                .setPurePursuitDriveParams(12.0, true, false)
+                .setIndicators(
+                    new LEDInfo("LED", HwConfig.PWM_CHANNEL_LED, HwConfig.NUM_LEDS));
         }   //DifferentialRobotInfo
     }   //class DifferentialRobotInfo
 

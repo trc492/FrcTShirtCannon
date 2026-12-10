@@ -26,12 +26,11 @@ import edu.wpi.first.wpilibj.GenericHID.RumbleType;
 import frclib.driverio.FrcChoiceMenu;
 import frclib.driverio.FrcDashboard;
 import frclib.driverio.FrcXboxController;
-import teamcode.subsystems.DriveBase;
+import teamcode.subsystems.Cannon;
 import trclib.controller.TrcPidController;
 import trclib.dataprocessor.TrcUtil;
 import trclib.dataprocessor.TrcWarpSpace;
 import trclib.drivebase.TrcDriveBase.DriveOrientation;
-import trclib.drivebase.TrcSwerveDrive;
 import trclib.driverio.TrcGameController.DriveMode;
 import trclib.robotcore.TrcRobot;
 import trclib.robotcore.TrcRobot.RunMode;
@@ -95,8 +94,8 @@ public class FrcTeleOp implements TrcRobot.RobotMode
 
         driveOrientationMenu = new FrcChoiceMenu<>(DBKEY_DRIVE_ORIENTATION);
         driveOrientationMenu.addChoice(DriveOrientation.Inverted.name(), DriveOrientation.Inverted);
-        driveOrientationMenu.addChoice(DriveOrientation.Robot.name(), DriveOrientation.Robot);
-        driveOrientationMenu.addChoice(DriveOrientation.Field.name(), DriveOrientation.Field, true, true);
+        driveOrientationMenu.addChoice(DriveOrientation.Robot.name(), DriveOrientation.Robot, true, true);
+        driveOrientationMenu.addChoice(DriveOrientation.Field.name(), DriveOrientation.Field);
 
         dashboard.refreshKey(DBKEY_DRIVE_NORMAL_SCALE, DEF_DRIVE_NORMAL_SCALE);
         dashboard.refreshKey(DBKEY_DRIVE_SLOW_SCALE, DEF_DRIVE_SLOW_SCALE);
@@ -241,6 +240,13 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 if (RobotParams.Preferences.useSubsystems)
                 {
                     // Analog control of subsystems.
+                    if (robot.tilter != null && robot.driverController != null)
+                    {
+                        // Right trigger tilts up, left trigger tilts down. AltFunc is manual override (raw power).
+                        double tilterPower =
+                            robot.driverController.getRightTrigger() - robot.driverController.getLeftTrigger();
+                        robot.tilter.subsystemControl(driverAltFunc, tilterPower);
+                    }
                 }
             }
         }
@@ -289,43 +295,30 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 break;
 
             case B:
-                if (robot.robotDriveBase != null)
+                // Fire right barrel (AltFunc: override duration).
+                if (robot.cannon != null && pressed)
                 {
-                    if (pressed)
-                    {
-                        if (driverAltFunc)
-                        {
-                            robot.robotDriveBase.subsystemAction(DriveBase.Action.ToggleGyroAssist, null);
-                        }
-                        else
-                        {
-                            robot.robotDriveBase.subsystemAction(DriveBase.Action.ToggleDriveMode, null);
-                        }
-                    }
+                    robot.cannon.subsystemAction(Cannon.Action.FireRight, driverAltFunc);
+                    robot.globalTracer.traceInfo(moduleName, ">>>>> Fire right (override=" + driverAltFunc + ")");
                 }
                 break;
 
             case X:
-                // Turtle mode (alt-func: X-Mode).
-                if (pressed)
+                // Fire left barrel (AltFunc: override duration).
+                if (robot.cannon != null && pressed)
                 {
-                    if (driverAltFunc)
-                    {
-                        if (robot.robotBase != null)
-                        {
-                            ((TrcSwerveDrive) (robot.robotBase.driveBase)).setXMode(null);
-                            robot.globalTracer.traceInfo(moduleName, ">>>>> X Mode");
-                        }
-                    }
-                    else
-                    {
-                        robot.turtle();
-                        robot.globalTracer.traceInfo(moduleName, ">>>>> Turtle Mode.");
-                    }
+                    robot.cannon.subsystemAction(Cannon.Action.FireLeft, driverAltFunc);
+                    robot.globalTracer.traceInfo(moduleName, ">>>>> Fire left (override=" + driverAltFunc + ")");
                 }
                 break;
 
             case Y:
+                // Fire middle barrel (AltFunc: override duration).
+                if (robot.cannon != null && pressed)
+                {
+                    robot.cannon.subsystemAction(Cannon.Action.FireMid, driverAltFunc);
+                    robot.globalTracer.traceInfo(moduleName, ">>>>> Fire middle (override=" + driverAltFunc + ")");
+                }
                 break;
 
             case LeftBumper:

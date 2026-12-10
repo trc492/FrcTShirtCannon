@@ -47,7 +47,7 @@ public class RobotParams
         public static final String DBKEY_UPDATE_DASHBOARD       = DBKEY_PREFIX + "UpdateDashboard";     //Boolean
 
         // Global config
-        public static final RobotType robotType                 = RobotType.SwerveRobot;
+        public static final RobotType robotType                 = RobotType.DifferentialRobot;
         public static final boolean inCompetition               = false;
         public static final boolean hybridMode                  = false;
         public static final boolean useTraceLog                 = true;
@@ -59,7 +59,7 @@ public class RobotParams
         // Driver feedback
         // Status Update: Dashboard Update may affect robot loop time, don't do it when in competition.
         public static final boolean updateDashboard             = !inCompetition;   // Start up default value.
-        public static final boolean useLED                      = false;
+        public static final boolean useLED                      = true;
         public static final boolean useRumble                   = false;
         public static final boolean hasDriverGameController     = true;
         public static final boolean hasOperatorGameController   = false;
@@ -73,9 +73,11 @@ public class RobotParams
         public static final boolean zeroCalSubsystems           = false;
         public static final String testSubsystemName            = null;
         // Drive Base Subsystem
-        public static final boolean useDriveBase                = false;
+        public static final boolean useDriveBase                = true;
         public static final boolean useGyroAssist               = false;
         // Other Subsystems
+        public static final boolean useTilter                   = true;
+        public static final boolean useCannon                   = true;
         // Auto Tasks
     }   //class Preferences
 
@@ -90,8 +92,8 @@ public class RobotParams
         // CAN Bus Names
         public static final String CANBUS_CANIVORE              = "CANivore_CanBus";
         // CAN IDs.
-        public static final int CANID_PDP                       = 1;
-        public static final int CANID_PCM                       = 2;
+        public static final int CANID_PDP                       = 31;
+        public static final int CANID_PCM                       = 30;
         public static final int CANID_PIGEON2                   = 10;
         // Drive Motor CAN IDs.
         public static final int CANID_FLDRIVE_MOTOR             = 3;    //Orange
@@ -108,18 +110,24 @@ public class RobotParams
         public static final int CANID_BLSTEER_ENCODER           = 25;   //Green
         public static final int CANID_BRSTEER_ENCODER           = 26;   //Blue
         // Subsystem CAN IDs.
+        public static final int CANID_TILTER_MOTOR              = 7;
 
         // Analog Input ports.
         public static final int AIN_ULTRASONIC                  = 0;
-        public static final int AIN_PRESSURE_SENSOR             = 0;
+        public static final int AIN_PRESSURE_SENSOR             = 3;
 
         // Digital Input/Output ports.
+        public static final int DIN_TILTER_UPPER_LIMIT          = 4;
+        public static final int DIN_TILTER_LOWER_LIMIT          = 5;
 
         // PWM channels.
-        public static final int NUM_LEDS                        = 30;
-        public static final int PWM_CHANNEL_LED                 = 0;
+        public static final int NUM_LEDS                        = 60;
+        public static final int PWM_CHANNEL_LED                 = 9;
 
         // Relay channels.
+        public static final int RELAY_LEFT_CANNON               = 0;
+        public static final int RELAY_MID_CANNON                = 1;
+        public static final int RELAY_RIGHT_CANNON              = 2;
 
         // Pneumatic channels.
 
@@ -146,9 +154,9 @@ public class RobotParams
         public static final String LOG_FOLDER_NAME              = "/tracelogs";
         public static final String STEER_ZERO_CAL_FILE_NAME     = "/SteerZeroCalibration.txt";
         public static final String FIELD_ZERO_CAL_FILE_NAME     = "/FieldZeroCalibration.txt";
-        public static final String ROBOT_CODEBASE               = "2026Robot";
-        public static final double ROBOT_WIDTH                  = 34.0;
-        public static final double ROBOT_LENGTH                 = 34.0;
+        public static final String ROBOT_CODEBASE               = "TShirtCannon";
+        public static final double ROBOT_WIDTH                  = 34.5;     // Frame dimensions, including bumpers.
+        public static final double ROBOT_LENGTH                 = 37.0;     // Frame dimensions, including bumpers.
     }   //class Robot
 
     /**

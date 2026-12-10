@@ -1,0 +1,256 @@
+/*
+ * Copyright (c) 2026 Titan Robotics Club (http://www.titanrobotics.com)
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
+package teamcode.subsystems;
+
+import edu.wpi.first.wpilibj.Compressor;
+import edu.wpi.first.wpilibj.PneumaticsModuleType;
+import edu.wpi.first.wpilibj.Relay.Direction;
+import edu.wpi.first.wpilibj.Relay.Value;
+import frclib.driverio.FrcDashboard;
+import frclib.output.FrcRelay;
+import teamcode.RobotParams;
+import trclib.robotcore.TrcEvent;
+import trclib.subsystem.TrcSubsystem;
+
+/**
+ * This class implements the Cannon subsystem: three sprinkler valves (left, middle, right barrels) driven through an
+ * Enhanced FET driver board on the roboRIO relay channels, plus the PCM compressor that fills the air tank.
+ */
+public class Cannon extends TrcSubsystem<Cannon.Action>
+{
+    public enum Action
+    {
+        FireLeft,
+        FireMid,
+        FireRight
+    }   //enum Action
+
+    public static final class Params
+    {
+        public static final String SUBSYSTEM_NAME               = "Cannon";
+        public static final boolean NEED_ZERO_CAL               = false;
+
+        public static final double FIRE_DURATION                = 1.0;  // in seconds
+        public static final double OVERRIDE_FIRE_DURATION       = 2.0;  // in seconds
+    }   //class Params
+
+    private static final String DBKEY_PREFIX = Params.SUBSYSTEM_NAME + "/";
+    private static final String DBKEY_SHOW_STATUS = DBKEY_PREFIX + "ShowStatus";    //Boolean
+    private static final String DBKEY_STATUS = DBKEY_PREFIX + "Status";             //String
+
+    private final FrcDashboard dashboard;
+    private final Compressor compressor;
+    private final FrcRelay leftCannon;
+    private final FrcRelay midCannon;
+    private final FrcRelay rightCannon;
+
+    /**
+     * Constructor: Creates an instance of the object.
+     */
+    public Cannon()
+    {
+        super(Params.SUBSYSTEM_NAME, Params.NEED_ZERO_CAL);
+
+        dashboard = FrcDashboard.getInstance();
+        // The sprinkler valves may draw more current than the PCM can handle, so they are driven by an Enhanced FET
+        // driver board. Driving that board from PCM channels inverts the valves (energized closes them), so it is
+        // driven from the relay channels instead. With no solenoid allocated, nothing creates the PCM, so the
+        // compressor would never run. The 2023 code allocated a dummy pneumatic channel for that; creating the
+        // Compressor explicitly does the same job.
+        compressor = new Compressor(RobotParams.HwConfig.CANID_PCM, PneumaticsModuleType.CTREPCM);
+        compressor.enableDigital();
+
+        leftCannon = new FrcRelay(
+            Params.SUBSYSTEM_NAME + ".left", RobotParams.HwConfig.RELAY_LEFT_CANNON, Direction.kForward);
+        midCannon = new FrcRelay(
+            Params.SUBSYSTEM_NAME + ".mid", RobotParams.HwConfig.RELAY_MID_CANNON, Direction.kForward);
+        rightCannon = new FrcRelay(
+            Params.SUBSYSTEM_NAME + ".right", RobotParams.HwConfig.RELAY_RIGHT_CANNON, Direction.kForward);
+        closeAllValves();
+    }   //Cannon
+
+    /**
+     * This method opens the valve of the specified barrel for the given duration and then closes it.
+     *
+     * @param relay specifies the relay of the barrel to fire.
+     * @param override specifies true to use the longer override fire duration, false for the normal duration.
+     */
+    private void fire(FrcRelay relay, boolean override)
+    {
+        relay.set(Value.kOn, override? Params.OVERRIDE_FIRE_DURATION: Params.FIRE_DURATION);
+    }   //fire
+
+    /**
+     * This method cancels any pending fire timers and closes all valves.
+     */
+    private void closeAllValves()
+    {
+        // FrcRelay.set(Value) cancels any pending duration timer before setting the value.
+        leftCannon.set(Value.kOff);
+        midCannon.set(Value.kOff);
+        rightCannon.set(Value.kOff);
+    }   //closeAllValves
+
+    //
+    // Implements TrcSubsystem abstract methods.
+    //
+
+    /**
+     * This method cancels any pending fire operations and closes all valves.
+     */
+    @Override
+    public void cancel()
+    {
+        closeAllValves();
+    }   //cancel
+
+    /**
+     * This method starts zero calibrate of the subsystem.
+     *
+     * @param owner specifies the owner ID to check if the caller has ownership of the motor.
+     * @param completionEvent specifies the event to signal when zero calibration is done, can be null.
+     */
+    @Override
+    public void zeroCalibrate(String owner, TrcEvent completionEvent)
+    {
+        // Cannon does not need zero calibration.
+    }   //zeroCalibrate
+
+    /**
+     * This method resets the subsystem state. Typically, this is used to retract the subsystem for turtle mode.
+     */
+    @Override
+    public void resetState()
+    {
+        closeAllValves();
+    }   //resetState
+
+    /**
+     * This method is called when gamepad analog control is operated on the subsystem.
+     *
+     * @param altFunc specifies true if the gamepad AltFunc button is pressed, false otherwise.
+     * @param inputs specifies an array of analog values.
+     */
+    @Override
+    public void subsystemControl(boolean altFunc, double... inputs)
+    {
+        // Cannon has no analog control.
+    }   //subsystemControl
+
+    /**
+     * This method is called to perform a subsystem action.
+     *
+     * @param action specifies the barrel to fire.
+     * @param context specifies a Boolean, true to use the override fire duration; null means false.
+     */
+    @Override
+    public void subsystemAction(Action action, Object context)
+    {
+        boolean override = context instanceof Boolean && (Boolean) context;
+
+        switch (action)
+        {
+            case FireLeft:
+                fire(leftCannon, override);
+                break;
+
+            case FireMid:
+                fire(midCannon, override);
+                break;
+
+            case FireRight:
+                fire(rightCannon, override);
+                break;
+
+            default:
+                break;
+        }
+    }   //subsystemAction
+
+    /**
+     * This method is called to perform the subsystem tune action.
+     *
+     * @param action specifies the subsystem tune action to perform.
+     * @param tuneSubsystemName specifies the subsystem object to tune.
+     */
+    @Override
+    public void tuneSubsystem(TuneAction action, String tuneSubsystemName)
+    {
+        // Cannon doesn't support tuning.
+    }   //tuneSubsystem
+
+    /**
+     * This method publishes the subsystem dashboard keys.
+     */
+    @Override
+    public void publishToDashboard()
+    {
+        dashboard.refreshKey(DBKEY_SHOW_STATUS, false);
+        dashboard.refreshKey(DBKEY_STATUS, "");
+    }   //publishToDashboard
+
+    /**
+     * This method updates the dashboard with the subsystem status.
+     *
+     * @param lineNum specifies the starting line number to print the subsystem status.
+     * @param slowLoop specifies true if this is a slow loop, false otherwise.
+     * @return updated line number for the next subsystem to print.
+     */
+    @Override
+    public int updateStatus(int lineNum, boolean slowLoop)
+    {
+        if (slowLoop && dashboard.getBoolean(DBKEY_SHOW_STATUS, false))
+        {
+            dashboard.putString(
+                DBKEY_STATUS,
+                String.format(
+                    "left=%s, mid=%s, right=%s, compressor=%s",
+                    leftCannon.get(), midCannon.get(), rightCannon.get(), compressor.isEnabled()));
+        }
+
+        return lineNum;
+    }   //updateStatus
+
+    /**
+     * This method is called to update subsystem parameters to the Dashboard.
+     *
+     * @param subsystemName specifies the name of the subsystem to be updated.
+     */
+    @Override
+    public void updateParamsToDashboard(String subsystemName)
+    {
+        // Cannon doesn't support tuning.
+    }   //updateParamsToDashboard
+
+    /**
+     * This method is called to update subsystem parameters from the Dashboard.
+     *
+     * @param subsystemName specifies the name of the subsystem to be updated.
+     */
+    @Override
+    public void updateParamsFromDashboard(String subsystemName)
+    {
+        // Cannon doesn't support tuning.
+    }   //updateParamsFromDashboard
+
+}   //class Cannon
