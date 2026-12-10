@@ -120,7 +120,8 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         FrcMotorActuator.Params motorParams = new FrcMotorActuator.Params()
             .setPrimaryMotor(
                 Params.MOTOR_NAME, Params.MOTOR_TYPE, Params.MOTOR_INVERTED, Params.MOTOR_VOLTCOMP_ENABLED,
-                Params.MOTOR_BRAKE_MODE_ENABLED, Params.MOTOR_CANID, null, null);
+                Params.MOTOR_BRAKE_MODE_ENABLED, Params.MOTOR_CANID, null, null)
+            .setPositionPresets(Params.POS_PRESET_TOLERANCE, Params.posPresets);
 
         if (Params.HAS_LIMIT_SWITCHES)
         {
@@ -147,7 +148,6 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
         motor.setPositionSensorScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET);
         motor.setPositionPidParameters(Params.posPidParams, null);
-        motor.setPresets(false, Params.POS_PRESET_TOLERANCE, Params.posPresets);
         // TODO: Enable soft limits after the encoder scale and offsets are determined. TalonSRX enforces them natively
         // in all control modes (even manual override), so wrong values will lock up the tilter.
         // motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, false);
