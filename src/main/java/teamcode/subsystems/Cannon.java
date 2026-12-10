@@ -38,25 +38,27 @@ import trclib.subsystem.TrcSubsystem;
  */
 public class Cannon extends TrcSubsystem<Cannon.Action>
 {
+    public static final String SUBSYSTEM_NAME = "Cannon";
+    public static final boolean NEED_ZERO_CAL = false;
+
+    private static final String DBKEY_PREFIX = SUBSYSTEM_NAME + "/";
+    private static final String DBKEY_SHOW_STATUS = DBKEY_PREFIX + "ShowStatus";                //Boolean
+    private static final String DBKEY_LEFT_CANNON_FIRING = DBKEY_PREFIX + "LeftCannonFiring";   //Boolean
+    private static final String DBKEY_MID_CANNON_FIRING = DBKEY_PREFIX + "MidCannonFiring";     //Boolean
+    private static final String DBKEY_RIGHT_CANNON_FIRING = DBKEY_PREFIX + "RightCannonFiring"; //Boolean
+
+    public static final class Params
+    {
+        public static final double FIRE_DURATION                = 1.0;  // in seconds
+        public static final double OVERRIDE_FIRE_DURATION       = 2.0;  // in seconds
+    }   //class Params
+
     public enum Action
     {
         FireLeft,
         FireMid,
         FireRight
     }   //enum Action
-
-    public static final class Params
-    {
-        public static final String SUBSYSTEM_NAME               = "Cannon";
-        public static final boolean NEED_ZERO_CAL               = false;
-
-        public static final double FIRE_DURATION                = 1.0;  // in seconds
-        public static final double OVERRIDE_FIRE_DURATION       = 2.0;  // in seconds
-    }   //class Params
-
-    private static final String DBKEY_PREFIX = Params.SUBSYSTEM_NAME + "/";
-    private static final String DBKEY_SHOW_STATUS = DBKEY_PREFIX + "ShowStatus";    //Boolean
-    private static final String DBKEY_STATUS = DBKEY_PREFIX + "Status";             //String
 
     private final FrcDashboard dashboard;
     private final Compressor compressor;
@@ -69,7 +71,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
      */
     public Cannon()
     {
-        super(Params.SUBSYSTEM_NAME, Params.NEED_ZERO_CAL);
+        super(SUBSYSTEM_NAME, NEED_ZERO_CAL);
 
         dashboard = FrcDashboard.getInstance();
         // The sprinkler valves may draw more current than the PCM can handle, so they are driven by an Enhanced FET
@@ -81,11 +83,11 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         compressor.enableDigital();
 
         leftCannon = new FrcRelay(
-            Params.SUBSYSTEM_NAME + ".left", RobotParams.HwConfig.RELAY_LEFT_CANNON, Direction.kForward);
+            SUBSYSTEM_NAME + ".left", RobotParams.HwConfig.RELAY_LEFT_CANNON, Direction.kForward);
         midCannon = new FrcRelay(
-            Params.SUBSYSTEM_NAME + ".mid", RobotParams.HwConfig.RELAY_MID_CANNON, Direction.kForward);
+            SUBSYSTEM_NAME + ".mid", RobotParams.HwConfig.RELAY_MID_CANNON, Direction.kForward);
         rightCannon = new FrcRelay(
-            Params.SUBSYSTEM_NAME + ".right", RobotParams.HwConfig.RELAY_RIGHT_CANNON, Direction.kForward);
+            SUBSYSTEM_NAME + ".right", RobotParams.HwConfig.RELAY_RIGHT_CANNON, Direction.kForward);
         closeAllValves();
     }   //Cannon
 
@@ -206,7 +208,9 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     public void publishToDashboard()
     {
         dashboard.refreshKey(DBKEY_SHOW_STATUS, false);
-        dashboard.refreshKey(DBKEY_STATUS, "");
+        dashboard.refreshKey(DBKEY_LEFT_CANNON_FIRING, false);
+        dashboard.refreshKey(DBKEY_MID_CANNON_FIRING, false);
+        dashboard.refreshKey(DBKEY_RIGHT_CANNON_FIRING, false);
     }   //publishToDashboard
 
     /**
@@ -219,13 +223,11 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     @Override
     public int updateStatus(int lineNum, boolean slowLoop)
     {
-        if (slowLoop && dashboard.getBoolean(DBKEY_SHOW_STATUS, false))
+        if (slowLoop && dashboard.getBoolean(DBKEY_SHOW_STATUS, RobotParams.Preferences.showCannonStatus))
         {
-            dashboard.putString(
-                DBKEY_STATUS,
-                String.format(
-                    "left=%s, mid=%s, right=%s, compressor=%s",
-                    leftCannon.get(), midCannon.get(), rightCannon.get(), compressor.isEnabled()));
+            dashboard.putBoolean(DBKEY_LEFT_CANNON_FIRING, leftCannon.get() == Value.kOn);
+            dashboard.putBoolean(DBKEY_MID_CANNON_FIRING, midCannon.get() == Value.kOn);
+            dashboard.putBoolean(DBKEY_RIGHT_CANNON_FIRING, rightCannon.get() == Value.kOn);
         }
 
         return lineNum;

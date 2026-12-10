@@ -77,7 +77,9 @@ public class RobotParams
         public static final boolean useGyroAssist               = false;
         // Other Subsystems
         public static final boolean useTilter                   = true;
+        public static final boolean showTilterStatus            = true;
         public static final boolean useCannon                   = true;
+        public static final boolean showCannonStatus            = true;
         // Auto Tasks
     }   //class Preferences
 

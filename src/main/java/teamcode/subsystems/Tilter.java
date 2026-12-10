@@ -26,8 +26,8 @@ import frclib.driverio.FrcDashboard;
 import frclib.motor.FrcCANTalonSRX;
 import frclib.motor.FrcMotorActuator;
 import frclib.motor.FrcMotorActuator.MotorType;
+import teamcode.FrcTest;
 import teamcode.RobotParams;
-import trclib.controller.TrcPidController;
 import trclib.motor.TrcMotor;
 import trclib.robotcore.TrcEvent;
 import trclib.subsystem.TrcSubsystem;
@@ -38,61 +38,96 @@ import trclib.subsystem.TrcSubsystem;
  */
 public class Tilter extends TrcSubsystem<Tilter.Action>
 {
-    public enum Action
-    {
-    }   //enum Action
+    public static final String SUBSYSTEM_NAME = "Tilter";
+    // Tilter has absolute encoder, so no need for zero calibration.
+    public static final boolean NEED_ZERO_CAL = false;
+
+    private static final String DBKEY_PREFIX = SUBSYSTEM_NAME + "/";
+    private static final String DBKEY_SHOW_STATUS = DBKEY_PREFIX + "ShowStatus";    //Boolean
+    private static final String DBKEY_POWER = DBKEY_PREFIX + "Power";               //Number
+    private static final String DBKEY_CURRENT = DBKEY_PREFIX + "Current";           //Number
+    private static final String DBKEY_POS = DBKEY_PREFIX + "Position";              //Number
+    private static final String DBKEY_TARGET = DBKEY_PREFIX + "Target";             //Number
 
     public static final class Params
     {
-        public static final String SUBSYSTEM_NAME               = "Tilter";
-        public static final boolean NEED_ZERO_CAL               = false;
+        public static final boolean HAS_LIMIT_SWITCHES          = true;
+
+        public static final MotorType MOTOR_TYPE                = MotorType.CanTalonSrx;
+        public static final boolean MOTOR_VOLTCOMP_ENABLED      = true;
+        public static final boolean MOTOR_BRAKE_MODE_ENABLED    = true;
 
         public static final String MOTOR_NAME                   = SUBSYSTEM_NAME + ".motor";
-        public static final MotorType MOTOR_TYPE                = MotorType.CanTalonSrx;
+        public static final int MOTOR_CANID                     = RobotParams.HwConfig.CANID_TILTER_MOTOR;
         public static final boolean MOTOR_INVERTED              = false;
+
         public static final String LOWER_LIMIT_NAME             = SUBSYSTEM_NAME + ".lowerLimit";
         public static final boolean LOWER_LIMIT_INVERTED        = false;
         public static final String UPPER_LIMIT_NAME             = SUBSYSTEM_NAME + ".upperLimit";
         public static final boolean UPPER_LIMIT_INVERTED        = false;
 
-        public static final double POS_PID_KP                   = 0.5;
-        public static final double POS_PID_KI                   = 0.0;
-        public static final double POS_PID_KD                   = 0.0;
-        public static final double POS_PID_TOLERANCE            = 0.0;
-        public static final TrcPidController.PidCoefficients posPidCoeffs =
-            new TrcPidController.PidCoefficients(POS_PID_KP, POS_PID_KI, POS_PID_KD, 0.0, 0.0);
+        public static final double PID_KP                       = 0.5;
+        public static final double PID_KI                       = 0.0;
+        public static final double PID_KD                       = 0.0;
+        public static final double PID_KF                       = 0.0;
+        public static final double PID_IZONE                    = 0.0;
+        public static final double PID_TOLERANCE                = 0.0;
+        public static final boolean USE_SOFTWARE_PID            = true;
+        public static final TrcMotor.PidParams posPidParams     =
+            new TrcMotor.PidParams()
+                .setPidCoefficients(PID_KP, PID_KI, PID_KD, PID_KF, PID_IZONE)
+                .setPidControlParams(Params.PID_TOLERANCE, Params.USE_SOFTWARE_PID);
 
+        public static final double GEAR_RATIO                   = 1.0;  //TODO: need to determine
+        public static final double ENCODER_CPR                  = 1.0;  //TODO: need to determine
+        public static final double DEG_PER_COUNT                = 360.0 / (ENCODER_CPR * GEAR_RATIO);
+        public static final double ENC_ZERO_OFFSET              = 0.0;  //TODO: need to determine
+        public static final double POS_OFFSET                   = 0.0;  //TODO: need to determine
         // Position range for PID power control. Position scale has not been calibrated, so these are raw sensor
         // units carried over from the 2023 code.
         public static final double MIN_POS                      = 60.0;
         public static final double MAX_POS                      = 120.0;
+        public static final double POS_PRESET_TOLERANCE         = 5.0;
+        public static final double[] posPresets                 = {MIN_POS, 70.0, 80.0, 90.0, 100.0, 110.0, MAX_POS};
         public static final double POWER_LIMIT                  = 1.0;
     }   //class Params
 
-    private static final String DBKEY_PREFIX = Params.SUBSYSTEM_NAME + "/";
-    private static final String DBKEY_SHOW_STATUS = DBKEY_PREFIX + "ShowStatus";    //Boolean
-    private static final String DBKEY_STATUS = DBKEY_PREFIX + "Status";             //String
+    public enum Action
+    {
+    }   //enum Action
 
     private final FrcDashboard dashboard;
     private final TrcMotor motor;
+    private String tuneSubsystemName = null;
 
     /**
      * Constructor: Creates an instance of the object.
      */
     public Tilter()
     {
-        super(Params.SUBSYSTEM_NAME, Params.NEED_ZERO_CAL);
+        super(SUBSYSTEM_NAME, NEED_ZERO_CAL);
 
         dashboard = FrcDashboard.getInstance();
         FrcMotorActuator.Params motorParams = new FrcMotorActuator.Params()
             .setPrimaryMotor(
-                Params.MOTOR_NAME, Params.MOTOR_TYPE, Params.MOTOR_INVERTED, true, true,
-                RobotParams.HwConfig.CANID_TILTER_MOTOR, null, null)
-            .setLowerLimitSwitch(
-                Params.LOWER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_LOWER_LIMIT, Params.LOWER_LIMIT_INVERTED)
-            .setUpperLimitSwitch(
-                Params.UPPER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_UPPER_LIMIT, Params.UPPER_LIMIT_INVERTED);
+                Params.MOTOR_NAME, Params.MOTOR_TYPE, Params.MOTOR_INVERTED, Params.MOTOR_VOLTCOMP_ENABLED,
+                Params.MOTOR_BRAKE_MODE_ENABLED, Params.MOTOR_CANID, null, null);
+
+        if (Params.HAS_LIMIT_SWITCHES)
+        {
+            motorParams
+                .setLowerLimitSwitch(
+                    Params.LOWER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_LOWER_LIMIT, Params.LOWER_LIMIT_INVERTED)
+                .setUpperLimitSwitch(
+                    Params.UPPER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_UPPER_LIMIT, Params.UPPER_LIMIT_INVERTED);
+        }
+
         motor = new FrcMotorActuator(motorParams).getMotor();
+        motor.setPositionSensorScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET);
+        motor.setPositionPidParameters(Params.posPidParams, null);
+        motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, false);
+
+        // TODO: Is this true???
         if (motor instanceof FrcCANTalonSRX)
         {
             // Limit switches are wired to the roboRIO DIO, not the TalonSRX, so disable the onboard ones.
@@ -100,11 +135,6 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             talonSrx.disableMotorRevLimitSwitch();
             talonSrx.disableMotorFwdLimitSwitch();
         }
-        motor.setPositionPidParameters(
-            new TrcMotor.PidParams()
-                .setPidCoefficients(Params.posPidCoeffs)
-                .setPidControlParams(Params.POS_PID_TOLERANCE, 0.0, true),
-            null);
     }   //Tilter
 
     /**
@@ -139,12 +169,12 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void zeroCalibrate(String owner, TrcEvent completionEvent)
     {
-        // Zero calibration is not implemented yet (it was a TODO in the 2023 code). NEED_ZERO_CAL is false, so
-        // zeroCalibrateAll will not call this.
-        if (completionEvent != null)
-        {
-            completionEvent.signal();
-        }
+        // // Zero calibration is not implemented yet (it was a TODO in the 2023 code). NEED_ZERO_CAL is false, so
+        // // zeroCalibrateAll will not call this.
+        // if (completionEvent != null)
+        // {
+        //     completionEvent.signal();
+        // }
     }   //zeroCalibrate
 
     /**
@@ -153,7 +183,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void resetState()
     {
-        cancel();
+        motor.setPosition(Params.MIN_POS);
     }   //resetState
 
     /**
@@ -196,7 +226,15 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void tuneSubsystem(TuneAction action, String tuneSubsystemName)
     {
-        // Tilter doesn't support tuning.
+        Double target = null;
+
+        if (tuneSubsystemName.equalsIgnoreCase(Params.MOTOR_NAME))
+        {
+            target = action == TuneAction.SetNextTuneTargetUp?
+                motor.presetPositionUp(null, null): motor.presetPositionDown(null, null);
+            motor.tracer.traceInfo(
+                instanceName, "Tune %s: action=%s, target=%.3f", tuneSubsystemName, action, target);
+        }
     }   //tuneSubsystem
 
     /**
@@ -206,7 +244,10 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     public void publishToDashboard()
     {
         dashboard.refreshKey(DBKEY_SHOW_STATUS, false);
-        dashboard.refreshKey(DBKEY_STATUS, "");
+        dashboard.refreshKey(DBKEY_POWER, 0.0);
+        dashboard.refreshKey(DBKEY_CURRENT, 0.0);
+        dashboard.refreshKey(DBKEY_POS, 0.0);
+        dashboard.refreshKey(DBKEY_TARGET, 0.0);
     }   //publishToDashboard
 
     /**
@@ -219,14 +260,21 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public int updateStatus(int lineNum, boolean slowLoop)
     {
-        if (slowLoop && dashboard.getBoolean(DBKEY_SHOW_STATUS, false))
+        if (slowLoop && dashboard.getBoolean(DBKEY_SHOW_STATUS, RobotParams.Preferences.showTilterStatus))
         {
-            dashboard.putString(
-                DBKEY_STATUS,
-                String.format(
-                    "power=%.3f, pos=%.3f, limitSw=%s/%s",
-                    motor.getPower(), motor.getPosition(), motor.isLowerLimitSwitchActive(),
-                    motor.isUpperLimitSwitchActive()));
+            dashboard.putNumber(DBKEY_POWER, motor.getPower());
+            dashboard.putNumber(DBKEY_CURRENT, motor.getCurrent());
+            dashboard.putNumber(DBKEY_POS, motor.getPosition());
+            dashboard.putNumber(DBKEY_TARGET, motor.getPidTarget());
+        }
+
+        // The following entries need to be updated at fast rate for plotting graphs.
+        if (tuneSubsystemName != null)
+        {
+            if (tuneSubsystemName.equalsIgnoreCase(Params.MOTOR_NAME))
+            {
+                dashboard.putNumber(FrcTest.DBKEY_SUBSYSTEM_TUNE_INPUT, motor.getPosition());
+            }
         }
 
         return lineNum;
@@ -240,7 +288,11 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void updateParamsToDashboard(String subsystemName)
     {
-        // Tilter doesn't support tuning.
+        if (subsystemName.equalsIgnoreCase(Params.MOTOR_NAME))
+        {
+            FrcTest.testChoices.setSubsystemPidParameters(Params.posPidParams);
+            dashboard.putNumber(FrcTest.DBKEY_SUBSYSTEM_TUNE_TARGET, Params.MIN_POS);
+        }
     }   //updateParamsToDashboard
 
     /**
@@ -251,7 +303,18 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void updateParamsFromDashboard(String subsystemName)
     {
-        // Tilter doesn't support tuning.
+        tuneSubsystemName = null;
+        if (subsystemName.equalsIgnoreCase(Params.MOTOR_NAME))
+        {
+            TrcMotor.PidParams pidParams = FrcTest.testChoices.getSubsystemPidParameters();
+            double target = dashboard.getNumber(FrcTest.DBKEY_SUBSYSTEM_TUNE_TARGET, Params.MIN_POS);
+
+            motor.setPositionPidParameters(pidParams, null);
+            motor.setPosition(instanceName, 0.0, target, true, Params.POWER_LIMIT, null, 0.0);
+            motor.tracer.traceInfo(
+                instanceName, "Tune %s: PidParams=%s, target=%.3f", subsystemName, pidParams, target);
+            tuneSubsystemName = subsystemName;
+        }
     }   //updateParamsFromDashboard
 
 }   //class Tilter
