@@ -38,10 +38,9 @@ import TrcCommonLib.trclib.TrcPurePursuitDrive;
 import TrcCommonLib.trclib.TrcUtil;
 import TrcCommonLib.trclib.TrcRobot.RunMode;
 import TrcFrcLib.frclib.FrcAHRSGyro;
-import TrcFrcLib.frclib.FrcCANFalcon;
 import TrcFrcLib.frclib.FrcCANSparkMax;
 import TrcFrcLib.frclib.FrcCANTalon;
-import edu.wpi.first.wpilibj.SPI;
+import com.studica.frc.AHRS.NavXComType;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import team492.FrcAuto;
 import team492.Robot;
@@ -56,7 +55,6 @@ public class RobotDrive
 
     public enum MotorType
     {
-        CAN_FALCON,
         CAN_TALON,
         CAN_SPARKMAX
     }   //enum MotorType
@@ -110,7 +108,7 @@ public class RobotDrive
     public RobotDrive(Robot robot)
     {
         this.robot = robot;
-        gyro = RobotParams.Preferences.useNavX ? new FrcAHRSGyro("NavX", SPI.Port.kMXP) : null;
+        gyro = RobotParams.Preferences.useNavX ? new FrcAHRSGyro("NavX", NavXComType.kMXP_SPI) : null;
         lfDriveMotor = createMotor(
             RobotParams.DRIVE_MOTOR_TYPE, RobotParams.DRIVE_MOTOR_IS_BRUSHLESS,
             "lfDriveMotor", RobotParams.CANID_LEFTFRONT_DRIVE, true);
@@ -233,11 +231,7 @@ public class RobotDrive
     {
         TrcMotor motor = null;
 
-        if (motorType == MotorType.CAN_FALCON)
-        {
-            motor = new FrcCANFalcon(name, motorCanID);
-        }
-        else if (motorType == MotorType.CAN_TALON)
+        if (motorType == MotorType.CAN_TALON)
         {
             motor = new FrcCANTalon(name, motorCanID);
         }

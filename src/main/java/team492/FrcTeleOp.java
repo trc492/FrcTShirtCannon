@@ -260,7 +260,10 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 {
                     if (pressed)
                     {
-                        robot.rightCannon.set(0.0, Value.kOn, RobotParams.CANNON_FIRE_DURATION);
+                        robot.rightCannon.set(
+                            0.0, Value.kOn,
+                            manualOverride?
+                                RobotParams.CANNON_OVERRIDE_FIRE_DURATION: RobotParams.CANNON_FIRE_DURATION);
                     }
                 }
                 break;
@@ -270,7 +273,10 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 {
                     if (pressed)
                     {
-                        robot.leftCannon.set(0.0, Value.kOn, RobotParams.CANNON_FIRE_DURATION);
+                        robot.leftCannon.set(
+                            0.0, Value.kOn,
+                            manualOverride?
+                                RobotParams.CANNON_OVERRIDE_FIRE_DURATION: RobotParams.CANNON_FIRE_DURATION);
                     }
                 }
                 break;
@@ -280,7 +286,10 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 {
                     if (pressed)
                     {
-                        robot.midCannon.set(0.0, Value.kOn, RobotParams.CANNON_FIRE_DURATION);
+                        robot.midCannon.set(
+                            0.0, Value.kOn,
+                            manualOverride?
+                                RobotParams.CANNON_OVERRIDE_FIRE_DURATION: RobotParams.CANNON_FIRE_DURATION);
                     }
                 }
                 break;

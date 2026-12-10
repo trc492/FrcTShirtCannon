@@ -25,9 +25,6 @@ package team492;
 import TrcCommonLib.trclib.TrcPidController;
 import TrcCommonLib.trclib.TrcPose2D;
 import TrcCommonLib.trclib.TrcUtil;
-import edu.wpi.first.math.geometry.Rotation3d;
-import edu.wpi.first.math.geometry.Transform3d;
-import edu.wpi.first.math.geometry.Translation3d;
 import team492.drivebases.RobotDrive.MotorType;
 
 /**
@@ -42,7 +39,8 @@ public class RobotParams
     {
         // Inputs
         public static final boolean useDriverXboxController     = true;
-        public static final boolean useTankDrive                = true;
+        // Arcade controls for the differential drivetrain: left Y drives and right X turns.
+        public static final boolean useTankDrive                = false;
         public static final boolean doOneStickDrive             = false;
         public static final boolean useButtonPanels             = false;
         // Sensors
@@ -52,7 +50,6 @@ public class RobotParams
         // Vision
         public static final boolean useVision                   = false;
         public static final boolean useLimeLightVision          = false;
-        public static final boolean usePhotonVision             = false;
         public static final boolean useOpenCvVision             = false;
         public static final boolean useStreamCamera             = false;
         // Robot
@@ -84,7 +81,6 @@ public class RobotParams
 
         public static final boolean showVision                  = false;
         public static final boolean showLimeLight               = false;
-        public static final boolean showPhoton                  = false;
         public static final boolean showOpenCv                  = false;
 
         public static final boolean showSubsystems              = false;
@@ -230,10 +226,6 @@ public class RobotParams
     public static final double CAMERA_HEIGHT                    = 43.625;   // Inches from the floor
     public static final double CAMERA_PITCH                     = -37.8528213888;   // degrees from horizontal
     public static final double CAMERA_YAW                       = -2.9126252095;    // degrees from front
-    public static final Transform3d CAMERA_TRANSFORM3D          = new Transform3d(
-        new Translation3d(CAMERA_Y_OFFSET*TrcUtil.METERS_PER_INCH, -CAMERA_X_OFFSET*TrcUtil.METERS_PER_INCH,
-                          CAMERA_HEIGHT*TrcUtil.METERS_PER_INCH),
-        new Rotation3d(0.0, Math.toRadians(-CAMERA_PITCH), Math.toRadians(-CAMERA_YAW)));
     public static final double APRILTAG_SIZE                    = 6.0 / TrcUtil.INCHES_PER_METER;   //  in meters
     // Camera: Logitech C310 (not used)
     public static final double WEBCAM_FX                        = 821.993;  // in pixels
@@ -372,6 +364,7 @@ public class RobotParams
     public static final double TILTER_MIN_POS                   = 60.0;
     public static final double TILTER_MAX_POS                   = 120.0;
     // Cannon subsystem.
-    public static final double CANNON_FIRE_DURATION             = 0.1;
+    public static final double CANNON_FIRE_DURATION             = 1.0;
+    public static final double CANNON_OVERRIDE_FIRE_DURATION    = 2.0;
 
 }   //class RobotParams

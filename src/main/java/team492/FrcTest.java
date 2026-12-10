@@ -28,7 +28,6 @@ import TrcCommonLib.command.CmdDriveMotorsTest;
 import TrcCommonLib.command.CmdPidDrive;
 import TrcCommonLib.command.CmdTimedDrive;
 import edu.wpi.first.wpilibj.livewindow.LiveWindow;
-import team492.drivebases.SwerveDrive;
 import TrcFrcLib.frclib.FrcChoiceMenu;
 import TrcFrcLib.frclib.FrcUserChoices;
 import TrcCommonLib.trclib.TrcMotor;
@@ -253,11 +252,7 @@ public class FrcTest extends FrcTeleOp
                 break;
 
             case SWERVE_CALIBRATION:
-                if (robot.robotDrive instanceof SwerveDrive)
-                {
-                    setControlsEnabled(false);
-                    // ((SwerveDrive) robot.robotDrive).startSteerCalibrate();
-                }
+                // This robot uses West Coast drive and has no steering modules to calibrate.
                 break;
 
             case DRIVE_MOTORS_TEST:
