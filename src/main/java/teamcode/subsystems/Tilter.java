@@ -33,8 +33,8 @@ import trclib.robotcore.TrcEvent;
 import trclib.subsystem.TrcSubsystem;
 
 /**
- * This class implements the Tilter subsystem that tilts the cannon barrels. It is driven by a TalonSRX with external
- * lower and upper limit switches on DIO channels.
+ * This class implements the Tilter subsystem that tilts the cannon barrels. It is driven by a TalonSRX with a CTRE Mag
+ * Encoder connected to the TalonSRX and external lower and upper limit switches on DIO channels.
  */
 public class Tilter extends TrcSubsystem<Tilter.Action>
 {
@@ -60,6 +60,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final String MOTOR_NAME                   = SUBSYSTEM_NAME + ".motor";
         public static final int MOTOR_CANID                     = RobotParams.HwConfig.CANID_TILTER_MOTOR;
         public static final boolean MOTOR_INVERTED              = false;
+        public static final boolean ENCODER_INVERTED            = false;    //TODO: need to determine
 
         public static final String LOWER_LIMIT_NAME             = SUBSYSTEM_NAME + ".lowerLimit";
         public static final boolean LOWER_LIMIT_INVERTED        = false;
@@ -76,15 +77,23 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final TrcMotor.PidParams posPidParams     =
             new TrcMotor.PidParams()
                 .setPidCoefficients(PID_KP, PID_KI, PID_KD, PID_KF, PID_IZONE)
-                .setPidControlParams(Params.PID_TOLERANCE, Params.USE_SOFTWARE_PID);
+                .setPidControlParams(PID_TOLERANCE, USE_SOFTWARE_PID);
 
-        public static final double GEAR_RATIO                   = 1.0;  //TODO: need to determine
-        public static final double ENCODER_CPR                  = 1.0;  //TODO: need to determine
+        // CTRE Mag Encoder: absolute (pulse width) reading is 0-4095 per revolution. At startup, the quadrature
+        // counter is synced to the absolute reading, so the tilter needs no zero calibration.
+        // ABS_RANGE_LOW/HIGH are the absolute readings at the two ends of tilter travel. If the reading wraps from 4095
+        // to 0 within the travel, set ABS_CROSS_ZERO to true.
+        public static final int ABS_RANGE_LOW                   = 0;        //TODO: need to determine
+        public static final int ABS_RANGE_HIGH                  = 4095;     //TODO: need to determine
+        public static final boolean ABS_CROSS_ZERO              = false;    //TODO: need to determine
+        public static final double ENCODER_CPR                  = 4096.0;
+        // Encoder revolutions per tilter revolution. For the absolute reading to be unique, the whole tilter travel
+        // must be less than one encoder revolution.
+        public static final double GEAR_RATIO                   = 1.0;      //TODO: need to determine
         public static final double DEG_PER_COUNT                = 360.0 / (ENCODER_CPR * GEAR_RATIO);
-        public static final double ENC_ZERO_OFFSET              = 0.0;  //TODO: need to determine
-        public static final double POS_OFFSET                   = 0.0;  //TODO: need to determine
-        // Position range for PID power control. Position scale has not been calibrated, so these are raw sensor
-        // units carried over from the 2023 code.
+        public static final double ENC_ZERO_OFFSET              = 0.0;      //TODO: need to determine (encoder counts)
+        public static final double POS_OFFSET                   = 0.0;      //TODO: need to determine (degrees)
+        // Position range and presets in degrees.
         public static final double MIN_POS                      = 60.0;
         public static final double MAX_POS                      = 120.0;
         public static final double POS_PRESET_TOLERANCE         = 5.0;
@@ -123,18 +132,25 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         }
 
         motor = new FrcMotorActuator(motorParams).getMotor();
-        motor.setPositionSensorScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET);
-        motor.setPositionPidParameters(Params.posPidParams, null);
-        motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, false);
-
-        // TODO: Is this true???
         if (motor instanceof FrcCANTalonSRX)
         {
-            // Limit switches are wired to the roboRIO DIO, not the TalonSRX, so disable the onboard ones.
             FrcCANTalonSRX talonSrx = (FrcCANTalonSRX) motor;
+            // Sync the quadrature counter to the Mag Encoder absolute position and select it as the feedback sensor.
+            // The zero offset is applied by setPositionSensorScaleAndOffset below, so don't apply it here too.
+            talonSrx.setAbsoluteZeroOffset(Params.ABS_RANGE_LOW, Params.ABS_RANGE_HIGH, Params.ABS_CROSS_ZERO, 0);
+            // TODO: Confirm the limit switches will be wired to the roboRIO DIO and not to the TalonSRX. If they are
+            // wired to the TalonSRX, set HAS_LIMIT_SWITCHES to false and don't disable the onboard ones.
+            // For now, assume DIO wiring and disable the onboard limit switches.
             talonSrx.disableMotorRevLimitSwitch();
             talonSrx.disableMotorFwdLimitSwitch();
         }
+        motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
+        motor.setPositionSensorScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET);
+        motor.setPositionPidParameters(Params.posPidParams, null);
+        motor.setPresets(false, Params.POS_PRESET_TOLERANCE, Params.posPresets);
+        // TODO: Enable soft limits after the encoder scale and offsets are determined. TalonSRX enforces them natively
+        // in all control modes (even manual override), so wrong values will lock up the tilter.
+        // motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, false);
     }   //Tilter
 
     /**
@@ -169,12 +185,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void zeroCalibrate(String owner, TrcEvent completionEvent)
     {
-        // // Zero calibration is not implemented yet (it was a TODO in the 2023 code). NEED_ZERO_CAL is false, so
-        // // zeroCalibrateAll will not call this.
-        // if (completionEvent != null)
-        // {
-        //     completionEvent.signal();
-        // }
+        // Tilter has an absolute encoder, so it never needs zero calibration.
     }   //zeroCalibrate
 
     /**
@@ -243,7 +254,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void publishToDashboard()
     {
-        dashboard.refreshKey(DBKEY_SHOW_STATUS, false);
+        dashboard.refreshKey(DBKEY_SHOW_STATUS, RobotParams.Preferences.showTilterStatus);
         dashboard.refreshKey(DBKEY_POWER, 0.0);
         dashboard.refreshKey(DBKEY_CURRENT, 0.0);
         dashboard.refreshKey(DBKEY_POS, 0.0);

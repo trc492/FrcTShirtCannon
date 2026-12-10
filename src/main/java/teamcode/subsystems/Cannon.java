@@ -207,7 +207,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     @Override
     public void publishToDashboard()
     {
-        dashboard.refreshKey(DBKEY_SHOW_STATUS, false);
+        dashboard.refreshKey(DBKEY_SHOW_STATUS, RobotParams.Preferences.showCannonStatus);
         dashboard.refreshKey(DBKEY_LEFT_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_MID_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_RIGHT_CANNON_FIRING, false);
