@@ -49,8 +49,8 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
 
     public static final class Params
     {
-        public static final double FIRE_DURATION                = 1.0;  // in seconds
-        public static final double OVERRIDE_FIRE_DURATION       = 2.0;  // in seconds
+        public static final double FIRE_DURATION                = 0.2;  // in seconds
+        public static final double OVERRIDE_FIRE_DURATION       = 1.2;  // in seconds
     }   //class Params
 
     public enum Action

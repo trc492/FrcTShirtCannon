@@ -242,9 +242,9 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                     // Analog control of subsystems.
                     if (robot.tilter != null && robot.driverController != null)
                     {
-                        // Right trigger tilts up, left trigger tilts down. AltFunc is manual override (raw power).
+                        // Right trigger tilts up and left trigger tilts down.
                         double tilterPower =
-                            robot.driverController.getRightTrigger() - robot.driverController.getLeftTrigger();
+                            robot.driverController.getRightTrigger(true) - robot.driverController.getLeftTrigger(true);
                         robot.tilter.subsystemControl(driverAltFunc, tilterPower);
                     }
                 }

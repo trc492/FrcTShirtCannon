@@ -34,7 +34,7 @@ import trclib.subsystem.TrcSubsystem;
 
 /**
  * This class implements the Tilter subsystem that tilts the cannon barrels. It is driven by a TalonSRX with a CTRE Mag
- * Encoder connected to the TalonSRX and external lower and upper limit switches on DIO channels.
+ * Encoder and lower and upper limit switches connected to the TalonSRX.
  */
 public class Tilter extends TrcSubsystem<Tilter.Action>
 {
@@ -48,11 +48,12 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     private static final String DBKEY_CURRENT = DBKEY_PREFIX + "Current";           //Number
     private static final String DBKEY_POS = DBKEY_PREFIX + "Position";              //Number
     private static final String DBKEY_TARGET = DBKEY_PREFIX + "Target";             //Number
+    private static final String DBKEY_ENCODER_COUNTS = DBKEY_PREFIX + "EncoderCounts";   //Number
+    private static final String DBKEY_LOWER_LIMIT_ACTIVE = DBKEY_PREFIX + "LowerLimitActive";   //Boolean
+    private static final String DBKEY_UPPER_LIMIT_ACTIVE = DBKEY_PREFIX + "UpperLimitActive";   //Boolean
 
     public static final class Params
     {
-        public static final boolean HAS_LIMIT_SWITCHES          = true;
-
         public static final MotorType MOTOR_TYPE                = MotorType.CanTalonSrx;
         public static final boolean MOTOR_VOLTCOMP_ENABLED      = true;
         public static final boolean MOTOR_BRAKE_MODE_ENABLED    = true;
@@ -60,12 +61,9 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final String MOTOR_NAME                   = SUBSYSTEM_NAME + ".motor";
         public static final int MOTOR_CANID                     = RobotParams.HwConfig.CANID_TILTER_MOTOR;
         public static final boolean MOTOR_INVERTED              = false;
-        public static final boolean ENCODER_INVERTED            = false;    //TODO: need to determine
-
-        public static final String LOWER_LIMIT_NAME             = SUBSYSTEM_NAME + ".lowerLimit";
-        public static final boolean LOWER_LIMIT_INVERTED        = false;
-        public static final String UPPER_LIMIT_NAME             = SUBSYSTEM_NAME + ".upperLimit";
-        public static final boolean UPPER_LIMIT_INVERTED        = false;
+        public static final boolean ENCODER_INVERTED            = true;
+        public static final boolean LIMIT_SWITCHES_NORMALLY_CLOSED = true;
+        public static final double MANUAL_POWER_SCALE           = 0.7;
 
         public static final double PID_KP                       = 0.5;
         public static final double PID_KI                       = 0.0;
@@ -124,27 +122,18 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             .setPositionScaleAndOffset(Params.DEG_PER_COUNT, Params.POS_OFFSET, Params.ENC_ZERO_OFFSET)
             .setPositionPresets(Params.POS_PRESET_TOLERANCE, Params.posPresets);
 
-        if (Params.HAS_LIMIT_SWITCHES)
-        {
-            motorParams
-                .setLowerLimitSwitch(
-                    Params.LOWER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_LOWER_LIMIT, Params.LOWER_LIMIT_INVERTED)
-                .setUpperLimitSwitch(
-                    Params.UPPER_LIMIT_NAME, RobotParams.HwConfig.DIN_TILTER_UPPER_LIMIT, Params.UPPER_LIMIT_INVERTED);
-        }
-
         motor = new FrcMotorActuator(motorParams).getMotor();
         if (motor instanceof FrcCANTalonSRX)
         {
             FrcCANTalonSRX talonSrx = (FrcCANTalonSRX) motor;
             // Sync the quadrature counter to the Mag Encoder absolute position and select it as the feedback sensor.
-            // The zero offset is applied by setPositionScaleAndOffset above, so don't apply it here too.
+            // The actuator builder applies the encoder offset.
             talonSrx.setAbsoluteZeroOffset(Params.ABS_RANGE_LOW, Params.ABS_RANGE_HIGH, Params.ABS_CROSS_ZERO, 0);
-            // TODO: Confirm the limit switches will be wired to the roboRIO DIO and not to the TalonSRX. If they are
-            // wired to the TalonSRX, set HAS_LIMIT_SWITCHES to false and don't disable the onboard ones.
-            // For now, assume DIO wiring and disable the onboard limit switches.
-            talonSrx.disableMotorRevLimitSwitch();
-            talonSrx.disableMotorFwdLimitSwitch();
+            // The forward input is the lower limit and the reverse input is the upper limit.
+            talonSrx.setLimitSwitchesSwapped(true);
+            // These setters configure the Talon and update the polarity used by the status getters.
+            talonSrx.setLowerLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
+            talonSrx.setUpperLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
         }
         motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
         motor.setPositionPidParameters(Params.posPidParams, null);
@@ -200,20 +189,13 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     /**
      * This method is called when gamepad analog control is operated on the subsystem.
      *
-     * @param altFunc specifies true for manual override (raw power), false for PID power control within range.
+     * @param altFunc specifies whether the alternate function button is held. Both trigger modes use direct power.
      * @param inputs specifies the tilter power (inputs[0]).
      */
     @Override
     public void subsystemControl(boolean altFunc, double... inputs)
     {
-        if (altFunc)
-        {
-            motor.setPower(inputs[0]);
-        }
-        else
-        {
-            motor.setPidPower(inputs[0], Params.POWER_LIMIT, Params.MIN_POS, Params.MAX_POS, true);
-        }
+        motor.setPower(inputs[0] * Params.MANUAL_POWER_SCALE);
     }   //subsystemControl
 
     /**
@@ -259,6 +241,9 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         dashboard.refreshKey(DBKEY_CURRENT, 0.0);
         dashboard.refreshKey(DBKEY_POS, 0.0);
         dashboard.refreshKey(DBKEY_TARGET, 0.0);
+        dashboard.refreshKey(DBKEY_ENCODER_COUNTS, 0.0);
+        dashboard.refreshKey(DBKEY_LOWER_LIMIT_ACTIVE, false);
+        dashboard.refreshKey(DBKEY_UPPER_LIMIT_ACTIVE, false);
     }   //publishToDashboard
 
     /**
@@ -277,6 +262,9 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             dashboard.putNumber(DBKEY_CURRENT, motor.getCurrent());
             dashboard.putNumber(DBKEY_POS, motor.getPosition());
             dashboard.putNumber(DBKEY_TARGET, motor.getPidTarget());
+            dashboard.putNumber(DBKEY_ENCODER_COUNTS, motor.getMotorPosition());
+            dashboard.putBoolean(DBKEY_LOWER_LIMIT_ACTIVE, motor.isLowerLimitSwitchActive());
+            dashboard.putBoolean(DBKEY_UPPER_LIMIT_ACTIVE, motor.isUpperLimitSwitchActive());
         }
 
         // The following entries need to be updated at fast rate for plotting graphs.

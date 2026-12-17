@@ -118,10 +118,6 @@ public class RobotParams
         public static final int AIN_ULTRASONIC                  = 0;
         public static final int AIN_PRESSURE_SENSOR             = 3;
 
-        // Digital Input/Output ports.
-        public static final int DIN_TILTER_UPPER_LIMIT          = 4;
-        public static final int DIN_TILTER_LOWER_LIMIT          = 5;
-
         // PWM channels.
         public static final int NUM_LEDS                        = 60;
         public static final int PWM_CHANNEL_LED                 = 9;
