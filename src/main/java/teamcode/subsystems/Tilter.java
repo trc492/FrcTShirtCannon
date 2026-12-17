@@ -28,6 +28,7 @@ import frclib.motor.FrcMotorActuator;
 import frclib.motor.FrcMotorActuator.MotorType;
 import teamcode.FrcTest;
 import teamcode.RobotParams;
+import trclib.dataprocessor.TrcUtil;
 import trclib.motor.TrcMotor;
 import trclib.robotcore.TrcEvent;
 import trclib.subsystem.TrcSubsystem;
@@ -63,7 +64,6 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final boolean MOTOR_INVERTED              = false;
         public static final boolean ENCODER_INVERTED            = true;
         public static final boolean LIMIT_SWITCHES_NORMALLY_CLOSED = true;
-        public static final double MANUAL_POWER_SCALE           = 0.7;
 
         public static final double PID_KP                       = 0.5;
         public static final double PID_KI                       = 0.0;
@@ -96,7 +96,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final double MAX_POS                      = 120.0;
         public static final double POS_PRESET_TOLERANCE         = 5.0;
         public static final double[] posPresets                 = {MIN_POS, 70.0, 80.0, 90.0, 100.0, 110.0, MAX_POS};
-        public static final double POWER_LIMIT                  = 1.0;
+        public static final double POWER_LIMIT                  = 0.3;
     }   //class Params
 
     public enum Action
@@ -183,7 +183,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void resetState()
     {
-        motor.setPosition(Params.MIN_POS);
+        motor.setPosition(Params.MIN_POS, true, Params.POWER_LIMIT);
     }   //resetState
 
     /**
@@ -195,7 +195,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void subsystemControl(boolean altFunc, double... inputs)
     {
-        motor.setPower(inputs[0] * Params.MANUAL_POWER_SCALE);
+        motor.setPower(TrcUtil.clipRange(inputs[0]) * Params.POWER_LIMIT);
     }   //subsystemControl
 
     /**
@@ -224,7 +224,8 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         if (tuneSubsystemName.equalsIgnoreCase(Params.MOTOR_NAME))
         {
             target = action == TuneAction.SetNextTuneTargetUp?
-                motor.presetPositionUp(null, null): motor.presetPositionDown(null, null);
+                motor.presetPositionUp(null, Params.POWER_LIMIT):
+                motor.presetPositionDown(null, Params.POWER_LIMIT);
             motor.tracer.traceInfo(
                 instanceName, "Tune %s: action=%s, target=%.3f", tuneSubsystemName, action, target);
         }
