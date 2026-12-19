@@ -81,8 +81,8 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         // counter is synced to the absolute reading, so the tilter needs no zero calibration.
         // ABS_RANGE_LOW/HIGH are the absolute readings at the two ends of tilter travel. If the reading wraps from 4095
         // to 0 within the travel, set ABS_CROSS_ZERO to true.
-        public static final int ABS_RANGE_LOW                   = 0;
-        public static final int ABS_RANGE_HIGH                  = 4095;
+        public static final int ABS_RANGE_LOW                   = 0;     //TODO: need to determine
+        public static final int ABS_RANGE_HIGH                  = 4095;  //TODO: need to determine
         public static final boolean ABS_CROSS_ZERO              = false; //TODO: need to verify
         public static final double ENCODER_CPR                  = 4096.0;
         // Encoder revolutions per tilter revolution. For the absolute reading to be unique, the whole tilter travel
