@@ -30,6 +30,7 @@ import java.util.function.DoubleSupplier;
 import frclib.driverio.FrcDashboard;
 import frclib.output.FrcRelay;
 import teamcode.RobotParams;
+import trclib.timer.TrcTimer;
 import trclib.robotcore.TrcEvent;
 import trclib.subsystem.TrcSubsystem;
 
@@ -58,6 +59,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         public static final double FIRE_DURATION                = 0.2;  // in seconds
         public static final double OVERRIDE_FIRE_DURATION       = 1.2;  // in seconds
+        public static final double FIRE_STATUS_HOLD_TIME        = 2.0;  // in seconds
         // Minimum tank pressure to allow firing. Disabled until the pressure sensor is verified on the robot, since an
         // unconnected analog input reads about 0V which would block all firing.
         // TODO: decide the minimum pressure (psi) with the mechanical team, then enable.
@@ -78,6 +80,8 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private final FrcRelay midCannon;
     private final FrcRelay rightCannon;
     private final DoubleSupplier pressureSupplier;
+    private double fireStatusExpiryTime = 0.0;
+    private boolean fireStatusIsReady = true;
 
     /**
      * Constructor: Creates an instance of the object.
@@ -117,14 +121,25 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         if (!isPressureOk())
         {
-            dashboard.putString(
-                DBKEY_FIRE_STATUS, String.format("Fire blocked: pressure %.1f psi", pressureSupplier.getAsDouble()));
+            setFireStatus(String.format("Fire blocked: pressure %.1f psi", pressureSupplier.getAsDouble()));
             return;
         }
 
-        dashboard.putString(DBKEY_FIRE_STATUS, override? "Fired (override)": "Fired");
+        setFireStatus(override? "Fired (override)": "Fired");
         relay.set(Value.kOn, override? Params.OVERRIDE_FIRE_DURATION: Params.FIRE_DURATION);
     }   //fire
+
+    /**
+     * This method publishes the fire status message. It reverts to "Ready" after FIRE_STATUS_HOLD_TIME.
+     *
+     * @param status specifies the status message.
+     */
+    private void setFireStatus(String status)
+    {
+        dashboard.putString(DBKEY_FIRE_STATUS, status);
+        fireStatusExpiryTime = TrcTimer.getCurrentTime() + Params.FIRE_STATUS_HOLD_TIME;
+        fireStatusIsReady = false;
+    }   //setFireStatus
 
     /**
      * This method checks if the tank pressure is sufficient to fire.
@@ -269,6 +284,11 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
             dashboard.putBoolean(DBKEY_LEFT_CANNON_FIRING, leftCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_MID_CANNON_FIRING, midCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_RIGHT_CANNON_FIRING, rightCannon.get() == Value.kOn);
+            if (!fireStatusIsReady && TrcTimer.getCurrentTime() >= fireStatusExpiryTime)
+            {
+                dashboard.putString(DBKEY_FIRE_STATUS, "Ready");
+                fireStatusIsReady = true;
+            }
             dashboard.putBoolean(DBKEY_COMPRESSOR_RUNNING, compressor.isEnabled());
             dashboard.putBoolean(DBKEY_PRESSURE_SWITCH_LOW, compressor.getPressureSwitchValue());
             dashboard.putNumber(DBKEY_COMPRESSOR_CURRENT, compressor.getCurrent());

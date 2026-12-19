@@ -21,8 +21,9 @@ arm/safety button**, so a single press of X/Y/B fires. LED buttons are not mappe
 
 ## Theory of operation (pulses)
 
-- Each barrel has a sprinkler valve driven by a 4-channel FET board from a roboRIO relay channel (relay channels stay
-  at 0V through power cycles, so no false triggers).
+- Each barrel has a sprinkler valve driven by a 4-channel FET board from a roboRIO relay channel. The relay outputs
+  are expected to stay at 0V through power-up and power-down so the valves cannot false-trigger. **TBD: verify this
+  on the robot**; the design deck only assumes it (the roboRIO DIO pins have pullups, so they were not used).
 - Pressing a fire button opens that valve for a timed pulse (`Cannon.Params`):
   - Normal: 0.2 s (200 ms)
   - Override / "extra power" (left bumper held): 1.2 s (1200 ms)

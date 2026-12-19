@@ -74,6 +74,7 @@ public class FrcTeleOp implements TrcRobot.RobotMode
     private final TrcPidController turnPidCtrl;
     private Double lockedHeading;
     private boolean rumbling = false;
+    private boolean tilterPowerActive = false;
 
     /**
      * Constructor: Create an instance of the object.
@@ -246,7 +247,13 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                         // Right trigger tilts up and left trigger tilts down.
                         double tilterPower =
                             robot.driverController.getRightTrigger(true) - robot.driverController.getLeftTrigger(true);
-                        robot.tilter.subsystemControl(driverAltFunc, tilterPower);
+                        // Only send power while the triggers are in use (and once when they are released to stop the
+                        // tilter). Sending 0 power every loop would cancel preset moves started with the D-pad.
+                        if (tilterPower != 0.0 || tilterPowerActive)
+                        {
+                            robot.tilter.subsystemControl(driverAltFunc, tilterPower);
+                            tilterPowerActive = tilterPower != 0.0;
+                        }
                     }
                 }
             }
