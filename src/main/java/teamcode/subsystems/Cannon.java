@@ -26,9 +26,9 @@ import edu.wpi.first.wpilibj.Compressor;
 import edu.wpi.first.wpilibj.PneumaticsModuleType;
 import edu.wpi.first.wpilibj.Relay.Direction;
 import edu.wpi.first.wpilibj.Relay.Value;
-import java.util.function.DoubleSupplier;
 import frclib.driverio.FrcDashboard;
 import frclib.output.FrcRelay;
+import frclib.sensor.FrcAnalogSensor;
 import teamcode.RobotParams;
 import trclib.timer.TrcTimer;
 import trclib.robotcore.TrcEvent;
@@ -60,6 +60,10 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         public static final double FIRE_DURATION                = 0.2;  // in seconds
         public static final double OVERRIDE_FIRE_DURATION       = 1.2;  // in seconds
         public static final double FIRE_STATUS_HOLD_TIME        = 2.0;  // in seconds
+        // REV analog pressure sensor: psi = (volts - 0.5) * 50.
+        public static final String PRESSURE_SENSOR_NAME         = SUBSYSTEM_NAME + ".pressureSensor";
+        public static final double PRESSURE_SENSOR_SCALE        = 50.0; // psi per volt
+        public static final double PRESSURE_SENSOR_BIAS         = 0.5;  // in volts
         // Minimum tank pressure to allow firing. Disabled until the pressure sensor is verified on the robot, since an
         // unconnected analog input reads about 0V which would block all firing.
         // TODO: decide the minimum pressure (psi) with the mechanical team, then enable.
@@ -79,20 +83,21 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private final FrcRelay leftCannon;
     private final FrcRelay midCannon;
     private final FrcRelay rightCannon;
-    private final DoubleSupplier pressureSupplier;
+    private final FrcAnalogSensor pressureSensor;
     private double fireStatusExpiryTime = 0.0;
     private boolean fireStatusIsReady = true;
 
     /**
      * Constructor: Creates an instance of the object.
-     *
-     * @param pressureSupplier specifies the tank pressure supplier in psi, can be null if there is no pressure sensor.
      */
-    public Cannon(DoubleSupplier pressureSupplier)
+    public Cannon()
     {
         super(SUBSYSTEM_NAME, NEED_ZERO_CAL);
 
-        this.pressureSupplier = pressureSupplier;
+        pressureSensor = RobotParams.Preferences.usePressureSensor?
+            new FrcAnalogSensor(
+                Params.PRESSURE_SENSOR_NAME, RobotParams.HwConfig.AIN_PRESSURE_SENSOR, Params.PRESSURE_SENSOR_SCALE,
+                Params.PRESSURE_SENSOR_BIAS): null;
         dashboard = FrcDashboard.getInstance();
         // The sprinkler valves may draw more current than the PCM can handle, so they are driven by an Enhanced FET
         // driver board. Driving that board from PCM channels inverts the valves (energized closes them), so it is
@@ -121,7 +126,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         if (!isPressureOk())
         {
-            setFireStatus(String.format("Fire blocked: pressure %.1f psi", pressureSupplier.getAsDouble()));
+            setFireStatus(String.format("Fire blocked: pressure %.1f psi", getPressure()));
             return;
         }
 
@@ -148,9 +153,19 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
      */
     private boolean isPressureOk()
     {
-        return !Params.MIN_PRESSURE_CHECK_ENABLED || pressureSupplier == null ||
-               pressureSupplier.getAsDouble() >= Params.MIN_FIRE_PRESSURE;
+        return !Params.MIN_PRESSURE_CHECK_ENABLED || pressureSensor == null ||
+               getPressure() >= Params.MIN_FIRE_PRESSURE;
     }   //isPressureOk
+
+    /**
+     * This method returns the tank pressure.
+     *
+     * @return tank pressure in psi, 0.0 if there is no pressure sensor.
+     */
+    public double getPressure()
+    {
+        return pressureSensor != null? pressureSensor.getScaledValue(): 0.0;
+    }   //getPressure
 
     /**
      * This method cancels any pending fire timers and closes all valves.
@@ -292,9 +307,9 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
             dashboard.putBoolean(DBKEY_COMPRESSOR_RUNNING, compressor.isEnabled());
             dashboard.putBoolean(DBKEY_PRESSURE_SWITCH_LOW, compressor.getPressureSwitchValue());
             dashboard.putNumber(DBKEY_COMPRESSOR_CURRENT, compressor.getCurrent());
-            if (pressureSupplier != null)
+            if (pressureSensor != null)
             {
-                dashboard.putNumber(DBKEY_PRESSURE, pressureSupplier.getAsDouble());
+                dashboard.putNumber(DBKEY_PRESSURE, getPressure());
                 dashboard.putBoolean(DBKEY_PRESSURE_OK, isPressureOk());
             }
         }

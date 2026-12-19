@@ -33,7 +33,6 @@ import java.util.stream.Stream;
 
 import edu.wpi.first.cameraserver.CameraServer;
 import edu.wpi.first.cscore.UsbCamera;
-import edu.wpi.first.wpilibj.AnalogInput;
 import edu.wpi.first.wpilibj.DataLogManager;
 import edu.wpi.first.wpilibj.DriverStation.Alliance;
 import edu.wpi.first.wpilibj.Timer;
@@ -100,7 +99,6 @@ public class Robot extends FrcRobot
     // Sensors and indicators.
     public FrcPdp pdp;
     public TrcRobotBattery battery;
-    public AnalogInput pressureSensor;
     public LEDIndicator ledIndicator;
     // Vision.
     public Vision vision;
@@ -180,11 +178,6 @@ public class Robot extends FrcRobot
             battery = new FrcRobotBattery(pdp);
         }
 
-        if (RobotParams.Preferences.usePressureSensor)
-        {
-            pressureSensor = new AnalogInput(RobotParams.HwConfig.AIN_PRESSURE_SENSOR);
-        }
-
         ledIndicator =
             RobotParams.Preferences.useLED && robotInfo.ledInfos != null? new LEDIndicator(robotInfo.ledInfos): null;
 
@@ -232,7 +225,7 @@ public class Robot extends FrcRobot
 
                 if (RobotParams.Preferences.useCannon)
                 {
-                    cannon = new Cannon(pressureSensor != null? this::getPressure: null);
+                    cannon = new Cannon();
                 }
 
                 TrcSubsystem.publishToDashboardAll();
@@ -860,19 +853,5 @@ public class Robot extends FrcRobot
     {
         return pose.addRelativePose(new TrcPose2D(xOffset, yOffset, 0.0));
     }   //adjustPoseByOffset
-
-    //
-    // Getters for sensor data.
-    //
-
-    /**
-     * This method returns the pressure value from the pressure sensor.
-     *
-     * @return pressure value.
-     */
-    public double getPressure()
-    {
-        return pressureSensor != null? (pressureSensor.getVoltage() - 0.5) * 50.0: 0.0;
-    }   //getPressure
 
 }   //class Robot
