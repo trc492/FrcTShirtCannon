@@ -55,7 +55,7 @@ public class RobotParams
         public static final boolean useCommStatusMonitor        = false;
         // Sensors and Indicators
         public static final boolean usePdp                      = false;
-        public static final boolean usePressureSensor           = false;
+        public static final boolean usePressureSensor           = true;
         // Driver feedback
         // Status Update: Dashboard Update may affect robot loop time, don't do it when in competition.
         public static final boolean updateDashboard             = !inCompetition;   // Start up default value.

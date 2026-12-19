@@ -26,6 +26,7 @@ import edu.wpi.first.wpilibj.Compressor;
 import edu.wpi.first.wpilibj.PneumaticsModuleType;
 import edu.wpi.first.wpilibj.Relay.Direction;
 import edu.wpi.first.wpilibj.Relay.Value;
+import java.util.function.DoubleSupplier;
 import frclib.driverio.FrcDashboard;
 import frclib.output.FrcRelay;
 import teamcode.RobotParams;
@@ -46,11 +47,18 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private static final String DBKEY_LEFT_CANNON_FIRING = DBKEY_PREFIX + "LeftCannonFiring";   //Boolean
     private static final String DBKEY_MID_CANNON_FIRING = DBKEY_PREFIX + "MidCannonFiring";     //Boolean
     private static final String DBKEY_RIGHT_CANNON_FIRING = DBKEY_PREFIX + "RightCannonFiring"; //Boolean
+    private static final String DBKEY_PRESSURE = DBKEY_PREFIX + "Pressure";                     //Number (psi)
+    private static final String DBKEY_PRESSURE_OK = DBKEY_PREFIX + "PressureOk";                //Boolean
 
     public static final class Params
     {
         public static final double FIRE_DURATION                = 0.2;  // in seconds
         public static final double OVERRIDE_FIRE_DURATION       = 1.2;  // in seconds
+        // Minimum tank pressure to allow firing. Disabled until the pressure sensor is verified on the robot, since an
+        // unconnected analog input reads about 0V which would block all firing.
+        // TODO: decide the minimum pressure (psi) with the mechanical team, then enable.
+        public static final boolean MIN_PRESSURE_CHECK_ENABLED  = false;
+        public static final double MIN_FIRE_PRESSURE            = 40.0; // in psi
     }   //class Params
 
     public enum Action
@@ -65,14 +73,18 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private final FrcRelay leftCannon;
     private final FrcRelay midCannon;
     private final FrcRelay rightCannon;
+    private final DoubleSupplier pressureSupplier;
 
     /**
      * Constructor: Creates an instance of the object.
+     *
+     * @param pressureSupplier specifies the tank pressure supplier in psi, can be null if there is no pressure sensor.
      */
-    public Cannon()
+    public Cannon(DoubleSupplier pressureSupplier)
     {
         super(SUBSYSTEM_NAME, NEED_ZERO_CAL);
 
+        this.pressureSupplier = pressureSupplier;
         dashboard = FrcDashboard.getInstance();
         // The sprinkler valves may draw more current than the PCM can handle, so they are driven by an Enhanced FET
         // driver board. Driving that board from PCM channels inverts the valves (energized closes them), so it is
@@ -99,8 +111,26 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
      */
     private void fire(FrcRelay relay, boolean override)
     {
+        if (!isPressureOk())
+        {
+            dashboard.displayPrintf(
+                14, String.format("Cannon: pressure too low to fire (%.1f psi)", pressureSupplier.getAsDouble()));
+            return;
+        }
+
         relay.set(Value.kOn, override? Params.OVERRIDE_FIRE_DURATION: Params.FIRE_DURATION);
     }   //fire
+
+    /**
+     * This method checks if the tank pressure is sufficient to fire.
+     *
+     * @return true if firing is allowed, false if the pressure is below the minimum.
+     */
+    private boolean isPressureOk()
+    {
+        return !Params.MIN_PRESSURE_CHECK_ENABLED || pressureSupplier == null ||
+               pressureSupplier.getAsDouble() >= Params.MIN_FIRE_PRESSURE;
+    }   //isPressureOk
 
     /**
      * This method cancels any pending fire timers and closes all valves.
@@ -211,6 +241,8 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         dashboard.refreshKey(DBKEY_LEFT_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_MID_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_RIGHT_CANNON_FIRING, false);
+        dashboard.refreshKey(DBKEY_PRESSURE, 0.0);
+        dashboard.refreshKey(DBKEY_PRESSURE_OK, true);
     }   //publishToDashboard
 
     /**
@@ -228,6 +260,11 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
             dashboard.putBoolean(DBKEY_LEFT_CANNON_FIRING, leftCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_MID_CANNON_FIRING, midCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_RIGHT_CANNON_FIRING, rightCannon.get() == Value.kOn);
+            if (pressureSupplier != null)
+            {
+                dashboard.putNumber(DBKEY_PRESSURE, pressureSupplier.getAsDouble());
+                dashboard.putBoolean(DBKEY_PRESSURE_OK, isPressureOk());
+            }
         }
 
         return lineNum;

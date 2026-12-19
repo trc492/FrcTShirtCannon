@@ -27,6 +27,7 @@ import frclib.driverio.FrcChoiceMenu;
 import frclib.driverio.FrcDashboard;
 import frclib.driverio.FrcXboxController;
 import teamcode.subsystems.Cannon;
+import teamcode.subsystems.Tilter;
 import trclib.controller.TrcPidController;
 import trclib.dataprocessor.TrcUtil;
 import trclib.dataprocessor.TrcWarpSpace;
@@ -331,7 +332,23 @@ public class FrcTeleOp implements TrcRobot.RobotMode
                 break;
 
             case DpadUp:
+                // Tilt to the next higher preset.
+                if (robot.tilter != null && pressed)
+                {
+                    robot.tilter.subsystemAction(Tilter.Action.PresetUp, null);
+                    robot.globalTracer.traceInfo(moduleName, ">>>>> Tilter preset up");
+                }
+                break;
+
             case DpadDown:
+                // Tilt to the next lower preset.
+                if (robot.tilter != null && pressed)
+                {
+                    robot.tilter.subsystemAction(Tilter.Action.PresetDown, null);
+                    robot.globalTracer.traceInfo(moduleName, ">>>>> Tilter preset down");
+                }
+                break;
+
             case DpadLeft:
             case DpadRight:
                 break;

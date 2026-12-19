@@ -92,18 +92,28 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         public static final double ENC_ZERO_OFFSET              = 0.0;  //TODO: need to determine (encoder counts)
         public static final double POS_OFFSET                   = 0.0;  //TODO: need to determine (degrees)
         // Position range and presets in degrees.
-        public static final double MIN_POS                      = 60.0; //TODO: doesn't sound right, need to verify (degrees)
-        public static final double MAX_POS                      = 120.0;//TODO: doesn't sound right, need to verify (degrees)
-        public static final double POS_PRESET_TOLERANCE         = 5.0;
-        // TODO: need to determine the actual presets. The tilter travel is less than
-        // one encoder revolution, so the
-        // presets must be within the range of MIN_POS and MAX_POS.
-        public static final double[] posPresets                 = {MIN_POS, 70.0, 80.0, 90.0, 100.0, 110.0, MAX_POS};
+        // Per Eric (12/18): 45 degrees is the max range and 30 degrees is for shop testing without hitting the ceiling.
+        // TODO: MIN_POS and the zero reference are placeholders until ENC_ZERO_OFFSET/POS_OFFSET are measured on the
+        // robot (the angle reference must match what the mechanical team means by "45 degrees").
+        public static final double MIN_POS                      = 0.0;  //TODO: need to determine (degrees)
+        public static final double SHOP_POS                     = 30.0; // Shop testing without hitting the ceiling.
+        public static final double MAX_POS                      = 45.0; //TODO: need to verify on robot (degrees)
+        public static final double POS_PRESET_TOLERANCE         = 2.0;
+        // The tilter travel is less than one encoder revolution, so the presets must be within MIN_POS and MAX_POS.
+        public static final double[] posPresets                 = {MIN_POS, SHOP_POS, MAX_POS};
         public static final double POWER_LIMIT                  = 0.3;
+        // Talon supply current limit. The tilter current is expected to rise as the barrels tilt up (COG shift and
+        // bungee cords stretching). Benchmark it with the Tilter/Current dashboard key and adjust.
+        // TODO: placeholder values until the current draw is benchmarked across the range of travel.
+        public static final double CURRENT_LIMIT                = 10.0; // holding current in amps
+        public static final double CURRENT_TRIGGER_THRESHOLD    = 15.0; // amps that must be exceeded to start limiting
+        public static final double CURRENT_TRIGGER_TIME         = 0.5;  // in seconds
     }   //class Params
 
     public enum Action
     {
+        PresetUp,
+        PresetDown
     }   //enum Action
 
     private final FrcDashboard dashboard;
@@ -132,6 +142,8 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             // Sync the quadrature counter to the Mag Encoder absolute position and select it as the feedback sensor.
             // The actuator builder applies the encoder offset.
             talonSrx.setAbsoluteZeroOffset(Params.ABS_RANGE_LOW, Params.ABS_RANGE_HIGH, Params.ABS_CROSS_ZERO, 0);
+            talonSrx.setCurrentLimit(
+                Params.CURRENT_LIMIT, Params.CURRENT_TRIGGER_THRESHOLD, Params.CURRENT_TRIGGER_TIME);
         }
         // Enable the TalonSRX limit switches. The TalonSRX limit switches are wired to the TalonSRX, so they are
         // normally closed. The TalonSRX limit switches are active low, so we need to invert the polarity to make
@@ -210,7 +222,19 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void subsystemAction(Action action, Object context)
     {
-        // Tilter has no actions.
+        switch (action)
+        {
+            case PresetUp:
+                motor.presetPositionUp(null, Params.POWER_LIMIT);
+                break;
+
+            case PresetDown:
+                motor.presetPositionDown(null, Params.POWER_LIMIT);
+                break;
+
+            default:
+                break;
+        }
     }   //subsystemAction
 
     /**

@@ -232,7 +232,7 @@ public class Robot extends FrcRobot
 
                 if (RobotParams.Preferences.useCannon)
                 {
-                    cannon = new Cannon();
+                    cannon = new Cannon(pressureSensor != null? this::getPressure: null);
                 }
 
                 TrcSubsystem.publishToDashboardAll();
