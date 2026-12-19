@@ -49,6 +49,10 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private static final String DBKEY_RIGHT_CANNON_FIRING = DBKEY_PREFIX + "RightCannonFiring"; //Boolean
     private static final String DBKEY_PRESSURE = DBKEY_PREFIX + "Pressure";                     //Number (psi)
     private static final String DBKEY_PRESSURE_OK = DBKEY_PREFIX + "PressureOk";                //Boolean
+    private static final String DBKEY_COMPRESSOR_RUNNING = DBKEY_PREFIX + "CompressorRunning";  //Boolean
+    private static final String DBKEY_PRESSURE_SWITCH_LOW = DBKEY_PREFIX + "PressureSwitchLow"; //Boolean
+    private static final String DBKEY_COMPRESSOR_CURRENT = DBKEY_PREFIX + "CompressorCurrent";  //Number (amps)
+    private static final String DBKEY_FIRE_STATUS = DBKEY_PREFIX + "FireStatus";                //String
 
     public static final class Params
     {
@@ -113,11 +117,12 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         if (!isPressureOk())
         {
-            dashboard.displayPrintf(
-                14, String.format("Cannon: pressure too low to fire (%.1f psi)", pressureSupplier.getAsDouble()));
+            dashboard.putString(
+                DBKEY_FIRE_STATUS, String.format("Fire blocked: pressure %.1f psi", pressureSupplier.getAsDouble()));
             return;
         }
 
+        dashboard.putString(DBKEY_FIRE_STATUS, override? "Fired (override)": "Fired");
         relay.set(Value.kOn, override? Params.OVERRIDE_FIRE_DURATION: Params.FIRE_DURATION);
     }   //fire
 
@@ -243,6 +248,10 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         dashboard.refreshKey(DBKEY_RIGHT_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_PRESSURE, 0.0);
         dashboard.refreshKey(DBKEY_PRESSURE_OK, true);
+        dashboard.refreshKey(DBKEY_COMPRESSOR_RUNNING, false);
+        dashboard.refreshKey(DBKEY_PRESSURE_SWITCH_LOW, false);
+        dashboard.refreshKey(DBKEY_COMPRESSOR_CURRENT, 0.0);
+        dashboard.refreshKey(DBKEY_FIRE_STATUS, "Ready");
     }   //publishToDashboard
 
     /**
@@ -260,6 +269,9 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
             dashboard.putBoolean(DBKEY_LEFT_CANNON_FIRING, leftCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_MID_CANNON_FIRING, midCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_RIGHT_CANNON_FIRING, rightCannon.get() == Value.kOn);
+            dashboard.putBoolean(DBKEY_COMPRESSOR_RUNNING, compressor.isEnabled());
+            dashboard.putBoolean(DBKEY_PRESSURE_SWITCH_LOW, compressor.getPressureSwitchValue());
+            dashboard.putNumber(DBKEY_COMPRESSOR_CURRENT, compressor.getCurrent());
             if (pressureSupplier != null)
             {
                 dashboard.putNumber(DBKEY_PRESSURE, pressureSupplier.getAsDouble());
