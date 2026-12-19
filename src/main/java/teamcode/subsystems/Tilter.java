@@ -132,12 +132,12 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             // Sync the quadrature counter to the Mag Encoder absolute position and select it as the feedback sensor.
             // The actuator builder applies the encoder offset.
             talonSrx.setAbsoluteZeroOffset(Params.ABS_RANGE_LOW, Params.ABS_RANGE_HIGH, Params.ABS_CROSS_ZERO, 0);
-            // The forward input is the lower limit and the reverse input is the upper limit.
-            talonSrx.setLimitSwitchesSwapped(true); // TODO: Why? Should wire it "not swapped".
-            // These setters configure the Talon and update the polarity used by the status getters.
-            talonSrx.setLowerLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
-            talonSrx.setUpperLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
         }
+        // Enable the TalonSRX limit switches. The TalonSRX limit switches are wired to the TalonSRX, so they are
+        // normally closed. The TalonSRX limit switches are active low, so we need to invert the polarity to make
+        // them active high.
+        motor.enableLowerLimitSwitch(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
+        motor.enableUpperLimitSwitch(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
         motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
         motor.setPositionPidParameters(Params.posPidParams, null);
         // TODO: Enable soft limits after the encoder scale and offsets are determined. TalonSRX enforces them natively
