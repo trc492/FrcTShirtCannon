@@ -7,6 +7,15 @@
 	"settings": {
 		"java.configuration.updateBuildConfiguration": "automatic",
 		"java.server.launchMode": "Standard",
-		"java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms100m -Xlog:disable"
+		"java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx2G -Xms100m -Xlog:disable",
+		// Titan Robotics Club Java style. These are window settings, which VS Code ignores in .vscode/settings.json
+		// when the project is opened with this workspace file, so they must be here too.
+		"java.format.settings.url": ".vscode/trc-java-formatter.xml",
+		"java.format.settings.profile": "TRC",
+		"java.format.enabled": true,
+		"java.format.onType.enabled": false,
+		"java.completion.importOrder": ["#", "android", "androidx", "com", "junit", "net", "org", "java", "javax", ""],
+		"java.sources.organizeImports.starThreshold": 99,
+		"java.sources.organizeImports.staticStarThreshold": 99
 	}
 }
