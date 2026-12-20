@@ -94,10 +94,17 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         super(SUBSYSTEM_NAME, NEED_ZERO_CAL);
 
-        pressureSensor = RobotParams.Preferences.usePressureSensor?
-            new FrcAnalogSensor(
+        if (RobotParams.Preferences.usePressureSensor)
+        {
+            pressureSensor = new FrcAnalogSensor(
                 Params.PRESSURE_SENSOR_NAME, RobotParams.HwConfig.AIN_PRESSURE_SENSOR, Params.PRESSURE_SENSOR_SCALE,
-                Params.PRESSURE_SENSOR_BIAS): null;
+                Params.PRESSURE_SENSOR_BIAS);
+        }
+        else
+        {
+            pressureSensor = null;
+        }
+
         dashboard = FrcDashboard.getInstance();
         // The sprinkler valves may draw more current than the PCM can handle, so they are driven by an Enhanced FET
         // driver board. Driving that board from PCM channels inverts the valves (energized closes them), so it is
