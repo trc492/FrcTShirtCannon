@@ -1069,7 +1069,7 @@
             }
           },
           {
-            "title": "PressureOk",
+            "title": "At Least 80 psi",
             "x": 256.0,
             "y": 0.0,
             "width": 192.0,
@@ -1133,7 +1133,7 @@
             }
           },
           {
-            "title": "FireStatus",
+            "title": "Cannon Status",
             "x": 0.0,
             "y": 128.0,
             "width": 640.0,
@@ -1147,7 +1147,21 @@
             }
           },
           {
-            "title": "Pressure Graph (psi)",
+            "title": "Recovery to 80 psi (seconds)",
+            "x": 640.0,
+            "y": 128.0,
+            "width": 384.0,
+            "height": 128.0,
+            "type": "Text Display",
+            "properties": {
+              "topic": "/SmartDashboard/Cannon/PressureRecoveryTime",
+              "period": 0.06,
+              "data_type": "double",
+              "show_submit_button": false
+            }
+          },
+          {
+            "title": "Pressure (psi) over the last 10 seconds",
             "x": 0.0,
             "y": 256.0,
             "width": 1024.0,

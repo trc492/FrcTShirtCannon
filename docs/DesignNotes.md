@@ -62,7 +62,7 @@ Components and where they connect. [Code] unless noted.
 | roboRIO | Main controller |
 | Drive motors (2, left and right) | REV SPARK MAX on CAN IDs 3 (left) and 4 (right). Both configured inverted (carried over from 2023 code; verify direction on the robot) |
 | Tilter motor | CTRE Talon SRX, CAN ID 7 |
-| Pneumatics Control Module (PCM) | CTRE PCM, CAN ID 30. Runs the compressor only |
+| Pneumatics Control Module (PCM) | Optional CTRE PCM, CAN ID 30, for the compressor. Disabled with `usePcm = false` |
 | PDP/PDH | CAN ID 31 (code support exists but `usePdp = false`) |
 | IMU | NavX on the roboRIO MXP SPI port |
 | Cannon valves (left, middle, right) | roboRIO relay channels 0, 1, 2 through the FET driver board |
@@ -93,7 +93,7 @@ Parts that can be ordered per the deck: roboRIO, PDP, left and right SPARK, tilt
   needed. [Deck] A nicer project box for the controller was also suggested. [Deck]
 
 ### 2.3 Pneumatics
-- Compressor on the PCM, using the digital pressure switch, so the tank can refill on the robot. The code creates the
+- When `usePcm` is enabled, the compressor uses the PCM's digital pressure switch to refill the tank. The code creates the
   `Compressor` explicitly (`CTREPCM`, CAN ID 30) and calls `enableDigital()`; no PCM solenoid is allocated, so without
   this the PCM would never be created and the compressor would never run (the 2023 code allocated a dummy pneumatic
   channel for the same reason). [Code]
@@ -121,10 +121,9 @@ Parts that can be ordered per the deck: roboRIO, PDP, left and right SPARK, tilt
   decided. [Email][Code] Limit switches wired to a Talon SRX must be explicitly enabled in firmware; confirm in Phoenix
   Tuner X after robot initialization. [Email]
 - Encoder and both limit switches are ribboned together through a combiner circuit into the Talon. [Email][Deck]
-- Direction convention: with `MOTOR_INVERTED = false`, positive power tilts up and negative power tilts down. So the
-  upper switch must be on the Talon forward limit input and the lower switch on the reverse limit input; otherwise the
-  motor will not stop in the correct direction. If it is wired this way, "limit switches swapped" should be false.
-  **TBD: confirm on the robot.** [Email]
+- Direction convention: negative Talon output tilts up and positive Talon output tilts down with `MOTOR_INVERTED = true`.
+  The upper switch is on the Talon reverse limit input and the lower switch is on the forward limit input.
+  `setLimitSwitchesSwapped(true)` maps the dashboard indicators to those inputs. **TBD: confirm on the robot.** [Code]
 
 ### 2.5 Drive base
 - Differential (west-coast) drive, pneumatic tires. [Deck][Code] Two SPARK MAX controllers (left, right). [Code]
@@ -171,9 +170,9 @@ Parameters (all in `Tilter.Params`):
 
 | Parameter | Value | Note |
 |-----------|-------|------|
-| Motor | Talon SRX, CAN 7, brake mode, voltage compensation on | `MOTOR_INVERTED = false`, `ENCODER_INVERTED = true` |
+| Motor | Talon SRX, CAN 7, brake mode, voltage compensation on | `MOTOR_INVERTED = true`, `ENCODER_INVERTED = true` |
 | Limit switches | enabled, normally open | `LIMIT_SWITCHES_NORMALLY_CLOSED = false` |
-| Encoder | Mag Encoder, 4096 CPR, ratio 1:1 | 0.0879 deg per count |
+| Encoder | Mag Encoder, 4096 CPR, ratio 1:1 | −0.0879 deg per Talon count so the angle increases as the tilter rises |
 | PID | kP 0.5, others 0, tolerance 1.0 degree | currently **software PID**; Mike recommends **hardware PID** tuned in Phoenix Tuner X (TBD decision) |
 | Absolute range | `ABS_RANGE_LOW = 0`, `ABS_RANGE_HIGH = 4095`, `ABS_CROSS_ZERO = false` | TBD: measure at the two travel ends |
 | `ENC_ZERO_OFFSET`, `POS_OFFSET` | 0.0, 0.0 | TBD: determine on robot |
@@ -279,9 +278,9 @@ An operator controller (port 1) exists in code but `hasOperatorGameController` i
 3. Pick the angle reference (what is "0 degrees"/"45 degrees") with the mechanical team. Set `ENC_ZERO_OFFSET` and
    `POS_OFFSET` so the dashboard `Position` reads that angle. Set `MIN_POS`, `MAX_POS`. Rebuild the preset array.
 4. Position the magnets so each limit switch closes just beyond `MIN_POS`/`MAX_POS`.
-5. Drive up slowly with a low power limit; confirm positive power goes up and the upper limit stops it. Confirm the
-   lower limit stops downward motion. Fix wiring or `MOTOR_INVERTED` if not.
-6. Enable soft limits (`setSoftPositionLimits(MIN_POS, MAX_POS, false)`).
+5. Drive up slowly with a low power limit and confirm the reverse limit stops upward motion. Confirm the forward
+   limit stops downward motion and each switch allows travel away from its magnet.
+6. Enable soft limits (`setSoftPositionLimits(MIN_POS, MAX_POS, true)`).
 7. Benchmark current: sweep the full range up and down, watch `Tilter/Current` (and the graph). Set the holding and
    trigger current limit with margin and confirm the tilter still lifts the head at the top of its range.
 8. Tune the position PID using the Tune Subsystems tab in Test mode (or hardware PID in Phoenix Tuner X). Target
@@ -309,7 +308,7 @@ Done in software:
 Not done / needs the robot:
 1. Measure `ABS_RANGE_LOW/HIGH`, `ABS_CROSS_ZERO`, `ENC_ZERO_OFFSET`, `POS_OFFSET`, `MIN_POS`, `MAX_POS`; then
    enable soft limits and rebuild presets.
-2. Confirm limit switch wiring versus `MOTOR_INVERTED` (forward limit = upper switch).
+2. Confirm limit switch wiring and motion on the robot (reverse = upper, forward = lower).
 3. Benchmark tilter current through the range; set current limit and holding points.
 4. Decide hardware vs software PID for the tilter (Mike recommends hardware).
 5. Verify pressure sensor, set minimum fire pressure, enable the check; verify relay outputs do not false-trigger.

@@ -61,7 +61,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
 
         public static final String MOTOR_NAME                   = SUBSYSTEM_NAME + ".motor";
         public static final int MOTOR_CANID                     = RobotParams.HwConfig.CANID_TILTER_MOTOR;
-        public static final boolean MOTOR_INVERTED              = false;
+        public static final boolean MOTOR_INVERTED              = true;
         public static final boolean ENCODER_INVERTED            = true;
         public static final boolean LIMIT_SWITCHES_NORMALLY_CLOSED = false;
 
@@ -88,7 +88,8 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
         // Encoder revolutions per tilter revolution. For the absolute reading to be unique, the whole tilter travel
         // must be less than one encoder revolution.
         public static final double GEAR_RATIO                   = 1.0;
-        public static final double DEG_PER_COUNT                = 360.0 / (ENCODER_CPR * GEAR_RATIO);
+        // Talon sensor counts decrease as the tilt angle increases.
+        public static final double DEG_PER_COUNT                = -360.0 / (ENCODER_CPR * GEAR_RATIO);
         public static final double ENC_ZERO_OFFSET              = 0.0;  //TODO: need to determine (encoder counts)
         public static final double POS_OFFSET                   = 0.0;  //TODO: need to determine (degrees)
         // Position range and presets in degrees.
@@ -145,16 +146,21 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
             talonSrx.setCurrentLimit(
                 Params.CURRENT_LIMIT, Params.CURRENT_TRIGGER_THRESHOLD, Params.CURRENT_TRIGGER_TIME);
         }
-        // Enable the TalonSRX limit switches. The TalonSRX limit switches are wired to the TalonSRX, so they are
-        // normally closed. The TalonSRX limit switches are active low, so we need to invert the polarity to make
-        // them active high.
-        motor.enableLowerLimitSwitch(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
-        motor.enableUpperLimitSwitch(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
+        // Up is negative Talon output (reverse input), and down is positive Talon output (forward input).
+        motor.setLimitSwitchesSwapped(true);
+        // Phoenix 5 configures the Talon feedback connector and updates the polarity used by the dashboard.
+        motor.setLowerLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
+        motor.setUpperLimitSwitchInverted(Params.LIMIT_SWITCHES_NORMALLY_CLOSED);
         motor.setPositionSensorInverted(Params.ENCODER_INVERTED);
         motor.setPositionPidParameters(Params.posPidParams, null);
+        if (Params.USE_SOFTWARE_PID)
+        {
+            // A higher angle target requires negative Talon output.
+            motor.getPositionPidController().setInverted(true);
+        }
         // TODO: Enable soft limits after the encoder scale and offsets are determined. TalonSRX enforces them natively
         // in all control modes (even manual override), so wrong values will lock up the tilter.
-        // motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, false);
+        // motor.setSoftPositionLimits(Params.MIN_POS, Params.MAX_POS, true);
     }   //Tilter
 
     /**
@@ -210,7 +216,7 @@ public class Tilter extends TrcSubsystem<Tilter.Action>
     @Override
     public void subsystemControl(boolean altFunc, double... inputs)
     {
-        motor.setPower(TrcUtil.clipRange(inputs[0]) * Params.POWER_LIMIT);
+        motor.setPower(-TrcUtil.clipRange(inputs[0]) * Params.POWER_LIMIT);
     }   //subsystemControl
 
     /**

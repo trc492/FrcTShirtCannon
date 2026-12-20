@@ -26,6 +26,7 @@ import edu.wpi.first.wpilibj.Compressor;
 import edu.wpi.first.wpilibj.PneumaticsModuleType;
 import edu.wpi.first.wpilibj.Relay.Direction;
 import edu.wpi.first.wpilibj.Relay.Value;
+import edu.wpi.first.wpilibj.Timer;
 import frclib.driverio.FrcDashboard;
 import frclib.output.FrcRelay;
 import frclib.sensor.FrcAnalogSensor;
@@ -36,7 +37,7 @@ import trclib.subsystem.TrcSubsystem;
 
 /**
  * This class implements the Cannon subsystem: three sprinkler valves (left, middle, right barrels) driven through an
- * Enhanced FET driver board on the roboRIO relay channels, plus the PCM compressor that fills the air tank.
+ * Enhanced FET driver board on the roboRIO relay channels, plus an optional PCM compressor that fills the air tank.
  */
 public class Cannon extends TrcSubsystem<Cannon.Action>
 {
@@ -50,6 +51,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private static final String DBKEY_RIGHT_CANNON_FIRING = DBKEY_PREFIX + "RightCannonFiring"; //Boolean
     private static final String DBKEY_PRESSURE = DBKEY_PREFIX + "Pressure";                     //Number (psi)
     private static final String DBKEY_PRESSURE_OK = DBKEY_PREFIX + "PressureOk";                //Boolean
+    private static final String DBKEY_PRESSURE_RECOVERY_TIME = DBKEY_PREFIX + "PressureRecoveryTime"; //Number (seconds)
     private static final String DBKEY_COMPRESSOR_RUNNING = DBKEY_PREFIX + "CompressorRunning";  //Boolean
     private static final String DBKEY_PRESSURE_SWITCH_LOW = DBKEY_PREFIX + "PressureSwitchLow"; //Boolean
     private static final String DBKEY_COMPRESSOR_CURRENT = DBKEY_PREFIX + "CompressorCurrent";  //Number (amps)
@@ -64,11 +66,9 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         public static final String PRESSURE_SENSOR_NAME         = SUBSYSTEM_NAME + ".pressureSensor";
         public static final double PRESSURE_SENSOR_SCALE        = 50.0; // psi per volt
         public static final double PRESSURE_SENSOR_BIAS         = 0.5;  // in volts
-        // Minimum tank pressure to allow firing. Disabled until the pressure sensor is verified on the robot, since an
-        // unconnected analog input reads about 0V which would block all firing.
-        // TODO: decide the minimum pressure (psi) with the mechanical team, then enable.
-        public static final boolean MIN_PRESSURE_CHECK_ENABLED  = false;
-        public static final double MIN_FIRE_PRESSURE            = 40.0; // in psi
+        // Minimum tank pressure to allow firing.
+        public static final boolean MIN_PRESSURE_CHECK_ENABLED  = true;
+        public static final double MIN_FIRE_PRESSURE            = 80.0; // in psi
     }   //class Params
 
     public enum Action
@@ -85,7 +85,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     private final FrcRelay rightCannon;
     private final FrcAnalogSensor pressureSensor;
     private double fireStatusExpiryTime = 0.0;
-    private boolean fireStatusIsReady = true;
+    private double pressureRecoveryStartTime = -1.0;
 
     /**
      * Constructor: Creates an instance of the object.
@@ -104,8 +104,12 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
         // driven from the relay channels instead. With no solenoid allocated, nothing creates the PCM, so the
         // compressor would never run. The 2023 code allocated a dummy pneumatic channel for that; creating the
         // Compressor explicitly does the same job.
-        compressor = new Compressor(RobotParams.HwConfig.CANID_PCM, PneumaticsModuleType.CTREPCM);
-        compressor.enableDigital();
+        compressor = RobotParams.Preferences.usePcm?
+            new Compressor(RobotParams.HwConfig.CANID_PCM, PneumaticsModuleType.CTREPCM): null;
+        if (compressor != null)
+        {
+            compressor.enableDigital();
+        }
 
         leftCannon = new FrcRelay(
             SUBSYSTEM_NAME + ".left", RobotParams.HwConfig.RELAY_LEFT_CANNON, Direction.kForward);
@@ -124,9 +128,9 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
      */
     private void fire(FrcRelay relay, boolean override)
     {
-        if (!isPressureOk())
+        if (!isPressureOk(getPressure()))
         {
-            setFireStatus(String.format("Fire blocked: pressure %.1f psi", getPressure()));
+            updateFireStatus(false);
             return;
         }
 
@@ -135,7 +139,7 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     }   //fire
 
     /**
-     * This method publishes the fire status message. It reverts to "Ready" after FIRE_STATUS_HOLD_TIME.
+     * This method publishes the shot result and sets its display timeout.
      *
      * @param status specifies the status message.
      */
@@ -143,18 +147,35 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     {
         dashboard.putString(DBKEY_FIRE_STATUS, status);
         fireStatusExpiryTime = TrcTimer.getCurrentTime() + Params.FIRE_STATUS_HOLD_TIME;
-        fireStatusIsReady = false;
     }   //setFireStatus
+
+    /**
+     * This method displays charging below the minimum and returns to ready once pressure recovers.
+     *
+     * @param pressureOk specifies whether the tank pressure is sufficient to fire.
+     */
+    private void updateFireStatus(boolean pressureOk)
+    {
+        if (!pressureOk)
+        {
+            dashboard.putString(DBKEY_FIRE_STATUS, "Charging");
+            fireStatusExpiryTime = 0.0;
+        }
+        else if (TrcTimer.getCurrentTime() >= fireStatusExpiryTime)
+        {
+            dashboard.putString(DBKEY_FIRE_STATUS, "Ready");
+        }
+    }   //updateFireStatus
 
     /**
      * This method checks if the tank pressure is sufficient to fire.
      *
+     * @param pressure specifies the measured tank pressure in psi.
      * @return true if firing is allowed, false if the pressure is below the minimum.
      */
-    private boolean isPressureOk()
+    private boolean isPressureOk(double pressure)
     {
-        return !Params.MIN_PRESSURE_CHECK_ENABLED || pressureSensor == null ||
-               getPressure() >= Params.MIN_FIRE_PRESSURE;
+        return !Params.MIN_PRESSURE_CHECK_ENABLED || pressureSensor == null || pressure >= Params.MIN_FIRE_PRESSURE;
     }   //isPressureOk
 
     /**
@@ -272,16 +293,22 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
     @Override
     public void publishToDashboard()
     {
+        double pressure = getPressure();
+        boolean pressureOk = isPressureOk(pressure);
         dashboard.refreshKey(DBKEY_SHOW_STATUS, RobotParams.Preferences.showCannonStatus);
         dashboard.refreshKey(DBKEY_LEFT_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_MID_CANNON_FIRING, false);
         dashboard.refreshKey(DBKEY_RIGHT_CANNON_FIRING, false);
-        dashboard.refreshKey(DBKEY_PRESSURE, 0.0);
-        dashboard.refreshKey(DBKEY_PRESSURE_OK, true);
-        dashboard.refreshKey(DBKEY_COMPRESSOR_RUNNING, false);
-        dashboard.refreshKey(DBKEY_PRESSURE_SWITCH_LOW, false);
-        dashboard.refreshKey(DBKEY_COMPRESSOR_CURRENT, 0.0);
-        dashboard.refreshKey(DBKEY_FIRE_STATUS, "Ready");
+        dashboard.refreshKey(DBKEY_PRESSURE, pressure);
+        dashboard.refreshKey(DBKEY_PRESSURE_OK, pressureOk);
+        dashboard.refreshKey(DBKEY_PRESSURE_RECOVERY_TIME, 0.0);
+        if (compressor != null)
+        {
+            dashboard.refreshKey(DBKEY_COMPRESSOR_RUNNING, false);
+            dashboard.refreshKey(DBKEY_PRESSURE_SWITCH_LOW, false);
+            dashboard.refreshKey(DBKEY_COMPRESSOR_CURRENT, 0.0);
+        }
+        dashboard.refreshKey(DBKEY_FIRE_STATUS, pressureOk? "Ready": "Charging");
     }   //publishToDashboard
 
     /**
@@ -299,23 +326,48 @@ public class Cannon extends TrcSubsystem<Cannon.Action>
             dashboard.putBoolean(DBKEY_LEFT_CANNON_FIRING, leftCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_MID_CANNON_FIRING, midCannon.get() == Value.kOn);
             dashboard.putBoolean(DBKEY_RIGHT_CANNON_FIRING, rightCannon.get() == Value.kOn);
-            if (!fireStatusIsReady && TrcTimer.getCurrentTime() >= fireStatusExpiryTime)
+            if (compressor != null)
             {
-                dashboard.putString(DBKEY_FIRE_STATUS, "Ready");
-                fireStatusIsReady = true;
+                dashboard.putBoolean(DBKEY_COMPRESSOR_RUNNING, compressor.isEnabled());
+                dashboard.putBoolean(DBKEY_PRESSURE_SWITCH_LOW, compressor.getPressureSwitchValue());
+                dashboard.putNumber(DBKEY_COMPRESSOR_CURRENT, compressor.getCurrent());
             }
-            dashboard.putBoolean(DBKEY_COMPRESSOR_RUNNING, compressor.isEnabled());
-            dashboard.putBoolean(DBKEY_PRESSURE_SWITCH_LOW, compressor.getPressureSwitchValue());
-            dashboard.putNumber(DBKEY_COMPRESSOR_CURRENT, compressor.getCurrent());
+            double pressure = getPressure();
+            boolean pressureOk = isPressureOk(pressure);
             if (pressureSensor != null)
             {
-                dashboard.putNumber(DBKEY_PRESSURE, getPressure());
-                dashboard.putBoolean(DBKEY_PRESSURE_OK, isPressureOk());
+                dashboard.putNumber(DBKEY_PRESSURE, pressure);
+                dashboard.putBoolean(DBKEY_PRESSURE_OK, pressureOk);
+                updatePressureRecoveryTime(pressureOk);
             }
+            updateFireStatus(pressureOk);
         }
 
         return lineNum;
     }   //updateStatus
+
+    /**
+     * This method publishes the time below minimum pressure and holds the result after recovery.
+     *
+     * @param pressureOk specifies whether the tank pressure has reached the minimum.
+     */
+    private void updatePressureRecoveryTime(boolean pressureOk)
+    {
+        double now = Timer.getFPGATimestamp();
+        if (!pressureOk && pressureRecoveryStartTime < 0.0)
+        {
+            pressureRecoveryStartTime = now;
+        }
+        if (pressureRecoveryStartTime >= 0.0)
+        {
+            double recoveryTime = now - pressureRecoveryStartTime;
+            dashboard.putNumber(DBKEY_PRESSURE_RECOVERY_TIME, Math.round(recoveryTime * 10.0) / 10.0);
+            if (pressureOk)
+            {
+                pressureRecoveryStartTime = -1.0;
+            }
+        }
+    }   //updatePressureRecoveryTime
 
     /**
      * This method is called to update subsystem parameters to the Dashboard.
